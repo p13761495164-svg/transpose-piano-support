@@ -710,7 +710,7 @@
   #app.dual-keyboard .white-key.active:not(.midi-playing) .c-label:not(.central) { color: #374151; }
 </style>
 <style>
-  #progression { display: none; align-items: center; gap: 8px; min-height: 32px; }
+  #progression { display: none; align-items: center; gap: 8px; min-height: 32px; width: 100%; overflow-x: hidden; }
   #app.accompaniment-running #key-selector-inner { display: none; }
   #app.accompaniment-running #progression { display: flex; }
   .progression-step { flex-shrink: 0; padding: 6px 12px; border-radius: 4px; font-weight: 700; color: #555; }
@@ -821,7 +821,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261126-cache-v23";
+  const APP_VERSION = "20261126-cache-v24";
   const MAJOR_SCALE_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
   const KEY_LABELS = ["C", "C#/D♭", "D", "D#/E♭", "E", "F", "F#/G♭", "G", "G#/A♭", "A", "A#/B♭", "B"];
   const KEY_ORDER = [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5];
@@ -2484,6 +2484,18 @@
       .map((token) => ({ token, note: parseMelodyToken(token) }));
   }
 
+  function positionProgressionCursor() {
+    if (!accompanimentRunning) return;
+    const step = progression.querySelector(".current") || progression.firstElementChild;
+    if (!step) return;
+    const width = progression.clientWidth;
+    const anchor = width / 3;
+    progression.style.paddingLeft = anchor + "px";
+    progression.style.paddingRight = (width - anchor) + "px";
+    const rect = step.getBoundingClientRect();
+    progression.scrollLeft += rect.left + rect.width / 2 - progression.getBoundingClientRect().left - anchor;
+  }
+
   function updateAccompanimentControls() {
     const stopLabels = { en: "Stop", zh: "停止", ja: "停止", ko: "정지", es: "Detener" };
     const label = accompanimentRunning ? (stopLabels[selectedLanguage] || stopLabels.en) : text("accompaniment");
@@ -2558,8 +2570,7 @@
       const startTime = melodyStart + index * beatSeconds * 2;
       scheduleAccompanimentUI(startTime, () => {
         Array.from(progression.children).forEach((step, i) => step.classList.toggle("current", i === index));
-        const step = progression.children[index];
-        if (step) step.scrollIntoView({ block: "nearest", inline: "nearest" });
+        positionProgressionCursor();
       });
       if (item.note.midi === null) return;
 
@@ -2599,6 +2610,7 @@
     });
     document.getElementById("key-selector").scrollLeft = 0;
     updateAccompanimentControls();
+    positionProgressionCursor();
     const beatSeconds = 60 / bpm;
     scheduleAccompanimentCycle(notes, beatSeconds, isBroken, true);
     accompanimentNotice.textContent = isBroken ? text("readyBroken") : text("readyMelody");
@@ -2887,7 +2899,10 @@
     applyLanguage();
   });
   window.addEventListener("beforeunload", onBeforeUnload);
-  window.addEventListener("resize", () => requestAnimationFrame(scrollHighlightedRootToCenter));
+  window.addEventListener("resize", () => requestAnimationFrame(() => {
+    scrollHighlightedRootToCenter();
+    positionProgressionCursor();
+  }));
   window.addEventListener("focus", () => resumeAudio(true));
   window.addEventListener("pageshow", () => resumeAudio(true));
   window.addEventListener("pagehide", () => {
