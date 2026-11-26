@@ -1,4 +1,4 @@
-const CACHE_NAME = "transpose-piano-pwa-v25";
+const CACHE_NAME = "transpose-piano-pwa-v26";
 const PRECACHE_URLS = [
   "./",
   "./index.html",

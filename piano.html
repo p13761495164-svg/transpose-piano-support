@@ -725,6 +725,13 @@
   #app.accompaniment-running #progression { display: flex; }
   .progression-step { flex-shrink: 0; padding: 6px 12px; border-radius: 4px; font-weight: 700; color: #555; }
   .progression-step.current { background: #2563eb; color: white; }
+  .prep-step { color: #111; }
+  .prep-step.current { background: #e5e7eb; color: #111; }
+  .saved-progression-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 12px; }
+  #saved-progression { grid-column: 1 / -1; }
+  .saved-progression-fields input, .saved-progression-fields select, .saved-progression-fields button {
+    min-width: 0; min-height: 40px; padding: 8px; border: 1px solid #d1d5db; border-radius: 4px; background: white; color: #111; font: inherit;
+  }
   #app .white-key.accompaniment-playing:not(.active):not(.midi-playing) { background: #93c5fd; }
   #app .black-key.accompaniment-playing:not(.active):not(.midi-playing) { background: #2563eb; }
   #app .black-key.accompaniment-playing:not(.active):not(.midi-playing) .c-label { color: white; }
@@ -805,6 +812,11 @@
     <div class="accompaniment-body">
     <h2 id="accompaniment-title">单音伴奏</h2>
     <p id="accompaniment-help">输入调内级数单音。升降用 # 和 b 表示，例如 5b、5#；分解时，6 - 会演奏 6、3、高音6、7、高音1。</p>
+    <div class="saved-progression-fields">
+      <select id="saved-progression" aria-label="已保存进行"></select>
+      <input id="progression-name" type="text" maxlength="80" autocomplete="off" aria-label="进行名称">
+      <button id="save-progression" type="button">保存</button>
+    </div>
     <textarea id="note-text" autocomplete="off" spellcheck="false" aria-label="单音输入">4 5 3 6 4 5 6 -</textarea>
     <div class="tempo-row">
       <span id="tempo-label">速度</span>
@@ -833,7 +845,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261126-cache-v25";
+  const APP_VERSION = "20261126-cache-v26";
   const MAJOR_SCALE_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
   const KEY_LABELS = ["C", "C#/D♭", "D", "D#/E♭", "E", "F", "F#/G♭", "G", "G#/A♭", "A", "A#/B♭", "B"];
   const KEY_ORDER = [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5];
@@ -1225,6 +1237,78 @@
   const INSTRUMENT_STORAGE_KEY = "transpose-piano-instrument";
   const KEY_STORAGE_KEY = "transpose-piano-key";
   const ACCOMPANIMENT_SETTINGS_KEY = "transpose-piano-accompaniment";
+  const PROGRESSION_LIBRARY_KEY = "transpose-piano-progression-library";
+  const savedProgressionSelect = document.getElementById("saved-progression");
+  const progressionName = document.getElementById("progression-name");
+  const saveProgressionButton = document.getElementById("save-progression");
+  let progressionLibrary = readProgressionLibrary();
+
+  function libraryText() {
+    const labels = {
+      en: ["New progression", "Saved progressions", "Progression name", "Save", "Save changes", "Saved", "Enter a name", "This name already exists. Select it to edit.", "Could not save locally. Please check browser storage."],
+      zh: ["新建进行", "已保存进行", "进行名称", "保存", "保存修改", "已保存", "请输入名称", "名称已存在，请从下拉菜单选择后修改。", "无法保存到本地，请检查浏览器存储设置。"],
+      ja: ["新しい進行", "保存した進行", "進行の名前", "保存", "変更を保存", "保存しました", "名前を入力してください", "同じ名前があります。一覧から選んで編集してください。", "保存できません。ブラウザのストレージ設定を確認してください。"],
+      ko: ["새 진행", "저장된 진행", "진행 이름", "저장", "변경 저장", "저장됨", "이름을 입력하세요", "같은 이름이 있습니다. 목록에서 선택해 수정하세요.", "저장할 수 없습니다. 브라우저 저장소를 확인하세요."],
+      es: ["Nueva progresión", "Progresiones guardadas", "Nombre", "Guardar", "Guardar cambios", "Guardado", "Introduce un nombre", "El nombre ya existe. Selecciónalo para editar.", "No se pudo guardar. Revisa el almacenamiento del navegador."],
+    };
+    return labels[selectedLanguage] || labels.en;
+  }
+
+  function readProgressionLibrary() {
+    try {
+      const entries = JSON.parse(localStorage.getItem(PROGRESSION_LIBRARY_KEY) || "[]");
+      return Array.isArray(entries) ? entries.filter((entry) => entry && typeof entry.id === "string" && typeof entry.name === "string" && typeof entry.notes === "string") : [];
+    } catch { return []; }
+  }
+
+  function renderProgressionLibrary(selectedId = savedProgressionSelect.value) {
+    const labels = libraryText();
+    savedProgressionSelect.replaceChildren(new Option(labels[0], ""));
+    progressionLibrary.forEach((entry) => savedProgressionSelect.add(new Option(entry.name, entry.id)));
+    savedProgressionSelect.value = selectedId;
+    savedProgressionSelect.setAttribute("aria-label", labels[1]);
+    progressionName.placeholder = labels[2];
+    progressionName.setAttribute("aria-label", labels[2]);
+    saveProgressionButton.textContent = labels[savedProgressionSelect.value ? 4 : 3];
+  }
+
+  savedProgressionSelect.addEventListener("change", () => {
+    const entry = progressionLibrary.find((item) => item.id === savedProgressionSelect.value);
+    progressionName.value = entry ? entry.name : "";
+    if (entry) {
+      noteText.value = entry.notes;
+      tempoSlider.value = String(Math.min(180, Math.max(40, Number(entry.bpm) || 70)));
+      tempoValue.textContent = tempoSlider.value + " BPM";
+      brokenToggle.checked = Boolean(entry.broken);
+      loopToggle.checked = entry.loop !== false;
+      saveAccompanimentSettings();
+    }
+    accompanimentError.textContent = "";
+    accompanimentNotice.textContent = "";
+    renderProgressionLibrary();
+  });
+
+  saveProgressionButton.addEventListener("click", () => {
+    accompanimentNotice.textContent = "";
+    const name = progressionName.value.trim();
+    const id = savedProgressionSelect.value;
+    const notes = parseMelody(noteText.value);
+    let error = !name ? libraryText()[6] : !notes.length ? text("emptyMelody") : "";
+    const invalid = notes.find((item) => !item.note);
+    if (!error && invalid) error = text("invalidToken").replace("{token}", invalid.token);
+    if (!error && progressionLibrary.some((entry) => entry.id !== id && entry.name === name)) error = libraryText()[7];
+    accompanimentError.textContent = error;
+    if (error) return;
+    const entry = { id: id || crypto.randomUUID(), name, notes: noteText.value, bpm: Number(tempoSlider.value), broken: brokenToggle.checked, loop: loopToggle.checked };
+    const next = id ? progressionLibrary.map((item) => item.id === id ? entry : item) : [...progressionLibrary, entry];
+    try {
+      localStorage.setItem(PROGRESSION_LIBRARY_KEY, JSON.stringify(next));
+      progressionLibrary = next;
+      renderProgressionLibrary(entry.id);
+      saveAccompanimentSettings();
+      accompanimentNotice.textContent = libraryText()[5];
+    } catch { accompanimentError.textContent = libraryText()[8]; }
+  });
 
   function text(key) {
     return (UI_TEXT[selectedLanguage] && UI_TEXT[selectedLanguage][key]) || UI_TEXT.en[key] || key;
@@ -2381,6 +2465,7 @@
   }
 
   function applyLanguage() {
+    renderProgressionLibrary();
     document.documentElement.lang = selectedLanguage === "zh" ? "zh-CN" : selectedLanguage;
     document.title = text("appTitle");
 
@@ -2623,7 +2708,8 @@
     for (let beat = 4; beat > 0; beat -= 1) {
       const step = document.createElement("span");
       step.className = "progression-step prep-step";
-      step.textContent = String(beat);
+      step.textContent = "●";
+      step.setAttribute("aria-label", String(beat));
       step.setAttribute("role", "listitem");
       progression.appendChild(step);
     }
