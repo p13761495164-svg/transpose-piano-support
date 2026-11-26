@@ -373,6 +373,16 @@
     box-shadow: 0 18px 48px rgba(0, 0, 0, 0.24);
   }
 
+  #accompaniment-modal {
+    top: var(--visible-top, 0px);
+    bottom: auto;
+    height: var(--visible-height, 100dvh);
+    padding: 16px;
+  }
+  .accompaniment-dialog { display: flex; flex-direction: column; max-height: calc(var(--visible-height, 100dvh) - 32px); }
+  .accompaniment-body { overflow-y: auto; min-height: 0; }
+  .accompaniment-actions { flex-shrink: 0; }
+
   .video-dialog h2,
   .accompaniment-dialog h2 { font-size: 18px; font-weight: 700; }
 
@@ -792,6 +802,7 @@
 
 <div id="accompaniment-modal" role="dialog" aria-modal="true" aria-labelledby="accompaniment-title">
   <form class="accompaniment-dialog" id="accompaniment-form">
+    <div class="accompaniment-body">
     <h2 id="accompaniment-title">单音伴奏</h2>
     <p id="accompaniment-help">输入调内级数单音。升降用 # 和 b 表示，例如 5b、5#；分解时，6 - 会演奏 6、3、高音6、7、高音1。</p>
     <textarea id="note-text" autocomplete="off" spellcheck="false" aria-label="单音输入">4 5 3 6 4 5 6 -</textarea>
@@ -812,6 +823,7 @@
     </div>
     <div id="accompaniment-notice" aria-live="polite"></div>
     <div id="accompaniment-error" aria-live="polite"></div>
+    </div>
     <div class="accompaniment-actions">
       <button id="accompaniment-cancel" type="button">取消</button>
       <button type="submit">开始</button>
@@ -821,7 +833,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261126-cache-v24";
+  const APP_VERSION = "20261126-cache-v25";
   const MAJOR_SCALE_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
   const KEY_LABELS = ["C", "C#/D♭", "D", "D#/E♭", "E", "F", "F#/G♭", "G", "G#/A♭", "A", "A#/B♭", "B"];
   const KEY_ORDER = [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5];
@@ -2216,7 +2228,7 @@
 
   function scrollHighlightedRootToCenter() {
     if (dualKeyboard) {
-      [[upperScroll, upperInner, -12], [keyboardScroll, keyboardInner, 12]].forEach(([scroll, inner, offset]) => {
+      [[upperScroll, upperInner, 0], [keyboardScroll, keyboardInner, 12]].forEach(([scroll, inner, offset]) => {
         const key = inner.querySelector('[data-midi="' + (highlightedRootMidi() + offset) + '"]');
         if (key) scroll.scrollLeft = Math.max(0, key.offsetLeft + key.offsetWidth / 2 - scroll.clientWidth / 2);
       });
@@ -2478,6 +2490,8 @@
 
   function parseMelody(value) {
     return value
+      .replace(/[−–—－]/g, "-")
+      .replace(/-/g, " - ")
       .trim()
       .split(/\s+/)
       .filter(Boolean)
@@ -2562,6 +2576,10 @@
     if (includePrep) {
       for (let beat = 0; beat < 4; beat += 1) {
         entries.push({ oscs: playClick(now + beat * beatSeconds, beat === 0) });
+        scheduleAccompanimentUI(now + beat * beatSeconds, () => {
+          Array.from(progression.children).forEach((step, i) => step.classList.toggle("current", i === beat));
+          positionProgressionCursor();
+        });
       }
       melodyStart = now + 4 * beatSeconds;
     }
@@ -2569,6 +2587,7 @@
     notes.forEach((item, index) => {
       const startTime = melodyStart + index * beatSeconds * 2;
       scheduleAccompanimentUI(startTime, () => {
+        progression.querySelectorAll(".prep-step").forEach((step) => step.remove());
         Array.from(progression.children).forEach((step, i) => step.classList.toggle("current", i === index));
         positionProgressionCursor();
       });
@@ -2601,6 +2620,13 @@
     ensureAudioForPlayback();
 
     accompanimentRunning = true;
+    for (let beat = 4; beat > 0; beat -= 1) {
+      const step = document.createElement("span");
+      step.className = "progression-step prep-step";
+      step.textContent = String(beat);
+      step.setAttribute("role", "listitem");
+      progression.appendChild(step);
+    }
     notes.forEach((item) => {
       const step = document.createElement("span");
       step.className = "progression-step";
@@ -2624,12 +2650,24 @@
     accompanimentError.textContent = "";
     accompanimentNotice.textContent = "";
     accompanimentModal.classList.add("open");
+    updateDialogViewport();
     requestAnimationFrame(() => noteText.focus());
   }
 
   function closeAccompanimentDialog() {
     accompanimentModal.classList.remove("open");
   }
+
+  function updateDialogViewport() {
+    const viewport = window.visualViewport;
+    accompanimentModal.style.setProperty("--visible-height", (viewport ? viewport.height : window.innerHeight) + "px");
+    accompanimentModal.style.setProperty("--visible-top", (viewport ? viewport.offsetTop : 0) + "px");
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", updateDialogViewport);
+    window.visualViewport.addEventListener("scroll", updateDialogViewport);
+  }
+  window.addEventListener("resize", updateDialogViewport);
 
   function youtubeVideoId(value) {
     try {
