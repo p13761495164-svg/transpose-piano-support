@@ -713,10 +713,6 @@
   #app.chord-mode #keyboard-scroll { flex: 1 1 0; min-height: 0; }
   #app.chord-mode #keyboard-inner { min-height: 0; }
   #app.chord-mode .black-key { height: calc((100% - var(--key-top)) / 2); }
-  .chord-toolbar { display: flex; gap: 12px; align-items: center; flex: 0 0 36px; }
-  #chord-tempo { flex: 1; min-width: 60px; accent-color: #111; }
-  #chord-bpm { font-size: 14px; min-width: 66px; }
-  #chord-stop { width: 40px; height: 36px; border: 1px solid #bbb; border-radius: 6px; background: #fff; font-size: 19px; cursor: pointer; }
   #chord-buttons { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(48px, 1fr)); flex: 1; gap: 6px; }
   .chord-pad { min-width: 0; border: 1px solid #b8bec6; border-radius: 6px; background: #fff; color: #111; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; touch-action: manipulation; }
   .chord-pad strong { font-size: 19px; }
@@ -809,11 +805,6 @@
 
   <div id="piano-area">
     <div id="chord-panel">
-      <div class="chord-toolbar">
-        <button id="chord-stop" type="button" aria-label="停止" title="停止">■</button>
-        <input id="chord-tempo" type="range" min="40" max="180" value="70" aria-label="BPM">
-        <output id="chord-bpm">70 BPM</output>
-      </div>
       <div id="chord-buttons"></div>
     </div>
     <div id="keyboard-scroll-upper"><div id="keyboard-inner-upper"></div></div>
@@ -878,7 +869,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261205-cache-v28";
+  const APP_VERSION = "20261205-cache-v29";
   const MAJOR_SCALE_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
   const KEY_LABELS = ["C", "C#/D♭", "D", "D#/E♭", "E", "F", "F#/G♭", "G", "G#/A♭", "A", "A#/B♭", "B"];
   const KEY_ORDER = [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5];
@@ -899,14 +890,8 @@
   const upperInner = document.getElementById("keyboard-inner-upper");
   let dualKeyboard = false;
   let keyboardMode = 0;
-  let liveChordId = null;
-  let liveChordTimer = null;
-  let liveChordStep = 0;
-  let liveChordTime = 0;
+  let manualChordNodes = [];
   const chordButtons = document.getElementById("chord-buttons");
-  const chordTempo = document.getElementById("chord-tempo");
-  const chordBpm = document.getElementById("chord-bpm");
-  const chordStop = document.getElementById("chord-stop");
   const CHORD_PADS = [
     { label: "1", degree: 1, intervals: [0, 4, 7], suffix: "" },
     { label: "2m", degree: 2, intervals: [0, 3, 7], suffix: "m" },
@@ -1453,8 +1438,6 @@
   }
 
   function saveAccompanimentSettings() {
-    chordTempo.value = tempoSlider.value;
-    chordBpm.textContent = tempoSlider.value + " BPM";
     try {
       window.localStorage.setItem(ACCOMPANIMENT_SETTINGS_KEY, JSON.stringify({
         notes: noteText.value,
@@ -1541,6 +1524,7 @@
     const track = [
       0x00, 0xc2, 33,
       0x00, 0xc3, 4,
+      0x00, 0xc4, 48,
       0x00, 0xff, 0x51, 0x03,
       (microsecondsPerQuarter >>> 16) & 0xff,
       (microsecondsPerQuarter >>> 8) & 0xff,
@@ -2517,8 +2501,6 @@
       languageButton.appendChild(badge);
     }
     badge.textContent = ["1", "2", "C"][keyboardMode];
-    chordStop.title = ({ en: "Stop", zh: "停止", ja: "停止", ko: "정지", es: "Detener" })[selectedLanguage] || "Stop";
-    chordStop.setAttribute("aria-label", chordStop.title);
     renderChordButtons();
   }
 
@@ -2537,7 +2519,7 @@
       button.type = "button";
       button.className = "chord-pad";
       button.dataset.chord = String(id);
-      button.setAttribute("aria-pressed", String(liveChordId === id));
+      button.setAttribute("aria-pressed", "false");
       const degree = document.createElement("strong");
       degree.textContent = pad.label;
       const name = document.createElement("small");
@@ -2545,50 +2527,32 @@
       const accidental = ((chordPadNotes(pad)[0] % 12 - MAJOR_SCALE_INTERVALS[letterIndex] + 18) % 12) - 6;
       name.textContent = letters[letterIndex] + (accidental > 0 ? "♯".repeat(accidental) : "♭".repeat(-accidental)) + pad.suffix;
       button.append(degree, name);
-      button.addEventListener("click", () => selectLiveChord(id));
+      button.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        button.setPointerCapture(event.pointerId);
+        button.setAttribute("aria-pressed", "true");
+        playManualChord(id);
+      });
+      ["pointerup", "pointercancel", "lostpointercapture", "blur"].forEach((type) => button.addEventListener(type, () => button.setAttribute("aria-pressed", "false")));
+      button.addEventListener("click", (event) => {
+        if (event.detail === 0) playManualChord(id);
+      });
       chordButtons.appendChild(button);
     });
-    chordTempo.value = tempoSlider.value;
-    chordBpm.textContent = tempoSlider.value + " BPM";
   }
 
-  function selectLiveChord(id) {
-    if (liveChordId === null) {
-      stopAccompaniment();
-      ensureAudioForPlayback();
-      accompanimentRunning = true;
-      liveChordStep = 0;
-      liveChordTime = audioCtx.currentTime + 0.06;
-    }
-    liveChordId = id;
-    Array.from(chordButtons.children).forEach((button, i) => button.setAttribute("aria-pressed", String(i === id)));
-    const step = document.createElement("span");
-    step.className = "progression-step current";
-    step.textContent = CHORD_PADS[id].label;
-    progression.replaceChildren(step);
-    updateAccompanimentControls();
-    positionProgressionCursor();
-    if (liveChordTimer === null) scheduleLiveChord();
-  }
-
-  function scheduleLiveChord() {
-    if (liveChordId === null || !audioCtx) return;
-    // Schedule only the next eighth note so chord changes retain the groove.
-    const beatSeconds = 60 / Number(tempoSlider.value);
-    if (liveChordTime < audioCtx.currentTime - 0.1) liveChordTime = audioCtx.currentTime + 0.03;
-    while (liveChordTime < audioCtx.currentTime + 0.1) {
-      const step = liveChordStep % 4;
-      const chord = chordPadNotes(CHORD_PADS[liveChordId]);
-      const oscs = schedulePopSegment(null, liveChordTime - step * beatSeconds / 2, beatSeconds, Math.floor(liveChordStep / 4), chord, step, step + 1);
-      accompanimentEntries = accompanimentEntries.filter((entry) => entry.end > audioCtx.currentTime);
-      accompanimentEntries.push({ oscs, end: liveChordTime + beatSeconds * 2 + 0.2 });
-      liveChordTime += beatSeconds / 2;
-      liveChordStep++;
-    }
-    liveChordTimer = window.setTimeout(() => {
-      liveChordTimer = null;
-      scheduleLiveChord();
-    }, 25);
+  function playManualChord(id) {
+    ensureAudioForPlayback();
+    const time = audioCtx.currentTime + 0.005;
+    const chord = chordPadNotes(CHORD_PADS[id]);
+    const nodes = playBandTone(chord[0] - 12, time, 1.2, "bass", 0.18, true);
+    chord.forEach((pitch) => {
+      nodes.push(...playBandTone(pitch + 12, time, 1.6, "keys", 0.09, true));
+    });
+    nodes.push(...playBandStrings(chord, time, 1.7, true));
+    manualChordNodes = manualChordNodes.filter((entry) => entry.end > time);
+    manualChordNodes.push({ nodes, end: time + 2.2 });
   }
 
   function refreshToneLabels() {
@@ -2773,9 +2737,10 @@
     return oscs;
   }
 
-  function playBandTone(midi, time, duration, voice, level) {
+  function playBandTone(midi, time, duration, voice, level, manual = false) {
     const bass = voice === "bass";
-    scheduleAccompanimentUI(time, () => recordMidiNote(midi, time, duration, bass ? 2 : 3, bass ? 88 : 68));
+    const record = () => recordMidiNote(midi, time, duration, bass ? 2 : 3, bass ? 88 : 68);
+    if (manual) record(); else scheduleAccompanimentUI(time, record);
     const gain = audioCtx.createGain();
     gain.connect(outputGain);
     gain.gain.setValueAtTime(0, time);
@@ -2796,6 +2761,38 @@
       return osc;
     });
     nodes[0].addEventListener("ended", () => gain.disconnect());
+    return nodes;
+  }
+
+  function playBandStrings(chord, time, duration, manual = false) {
+    const gain = audioCtx.createGain();
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 1600;
+    filter.Q.value = 0.5;
+    filter.connect(gain).connect(outputGain);
+    gain.gain.setValueAtTime(0, time);
+    gain.gain.linearRampToValueAtTime(0.035, time + Math.min(0.22, duration * 0.25));
+    gain.gain.setValueAtTime(0.035, time + duration * 0.75);
+    gain.gain.linearRampToValueAtTime(0, time + duration + 0.22);
+    const nodes = [];
+    chord.forEach((pitch) => {
+      const midi = pitch + 12;
+      const record = () => recordMidiNote(midi, time, duration, 4, 50);
+      if (manual) record(); else scheduleAccompanimentUI(time, record);
+      [-5, 5].forEach((detune) => {
+        const osc = audioCtx.createOscillator();
+        osc.type = "sawtooth";
+        osc.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+        osc.detune.value = detune;
+        osc.connect(filter);
+        osc.start(time);
+        osc.stop(time + duration + 0.24);
+        osc.onended = () => osc.disconnect();
+        nodes.push(osc);
+      });
+    });
+    nodes[0].addEventListener("ended", () => { filter.disconnect(); gain.disconnect(); });
     return nodes;
   }
 
@@ -2842,6 +2839,7 @@
   function schedulePopSegment(note, time, beatSeconds, segment, chordOverride = null, fromStep = 0, toStep = 4) {
     const nodes = [];
     const chord = chordOverride || (note ? popChord(note) : null);
+    if (chord && fromStep === 0) nodes.push(...playBandStrings(chord, time, beatSeconds * 2));
     for (let step = fromStep; step < toStep; step++) {
       const at = time + step * beatSeconds / 2;
       const beat = segment * 2 + step / 2;
@@ -2861,9 +2859,8 @@
   }
 
   function stopAccompaniment() {
-    if (liveChordTimer !== null) window.clearTimeout(liveChordTimer);
-    liveChordTimer = null;
-    liveChordId = null;
+    manualChordNodes.forEach((entry) => entry.nodes.forEach((node) => { try { node.stop(); } catch {} }));
+    manualChordNodes = [];
     Array.from(chordButtons.children).forEach((button) => button.setAttribute("aria-pressed", "false"));
     accompanimentRunning = false;
     accompanimentUiTimers.forEach((timer) => clearTimeout(timer));
@@ -3161,13 +3158,6 @@
     requestAnimationFrame(scrollHighlightedRootToCenter);
     toneControl.classList.remove("open");
     toolsControl.classList.remove("open");
-  });
-  chordStop.addEventListener("click", stopAccompaniment);
-  chordTempo.addEventListener("input", () => {
-    tempoSlider.value = chordTempo.value;
-    tempoValue.textContent = chordTempo.value + " BPM";
-    chordBpm.textContent = chordTempo.value + " BPM";
-    saveAccompanimentSettings();
   });
   toolsButton.addEventListener("click", (event) => {
     event.stopPropagation();
