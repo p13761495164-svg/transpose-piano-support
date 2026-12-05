@@ -708,15 +708,22 @@
   }
   #keyboard-scroll-upper { display: none; scrollbar-width: none; }
   #chord-panel { display: none; }
-  #app.chord-mode #piano-area { flex-direction: column; gap: 3px; min-height: 0; background: #999; }
+  #app.chord-mode #piano-area { display: grid; grid-template-rows: minmax(0, 4fr) minmax(0, 6fr); gap: 3px; min-height: 0; background: #999; }
   #app.chord-mode #chord-panel { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; padding: 10px; gap: 8px; background: #f3f4f6; overflow: auto; }
   #app.chord-mode #keyboard-scroll { flex: 1 1 0; min-height: 0; }
   #app.chord-mode #keyboard-inner { min-height: 0; }
   #app.chord-mode .black-key { height: calc((100% - var(--key-top)) / 2); }
-  #chord-buttons { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(48px, 1fr)); flex: 1; gap: 6px; }
+  #chord-buttons { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); flex: 1; gap: 6px; }
   .chord-pad { min-width: 0; border: 1px solid #b8bec6; border-radius: 6px; background: #fff; color: #111; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; touch-action: manipulation; }
   .chord-pad strong { font-size: 19px; }
   .chord-pad small { font-size: 13px; }
+  @media (max-width: 600px) {
+    #app.chord-mode #chord-panel { padding: 4px; }
+    #chord-buttons { gap: 2px; }
+    .chord-pad { padding: 2px 0; }
+    .chord-pad strong { font-size: 11px; overflow-wrap: anywhere; }
+    .chord-pad small { font-size: 10px; overflow-wrap: anywhere; max-width: 100%; }
+  }
   .chord-pad[aria-pressed="true"] { color: #fff; background: #245e9c; border-color: #245e9c; }
   #language-button { position: relative; }
   #keyboard-mode-badge { position: absolute; right: 2px; bottom: 0; font-size: 10px; font-weight: bold; line-height: 12px; background: inherit; }
@@ -869,7 +876,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261205-cache-v29";
+  const APP_VERSION = "20261206-cache-v30";
   const MAJOR_SCALE_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
   const KEY_LABELS = ["C", "C#/D♭", "D", "D#/E♭", "E", "F", "F#/G♭", "G", "G#/A♭", "A", "A#/B♭", "B"];
   const KEY_ORDER = [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5];
@@ -891,6 +898,13 @@
   let dualKeyboard = false;
   let keyboardMode = 0;
   let manualChordNodes = [];
+  let manualChordId = null;
+  let manualChordBus = null;
+  let manualChordTimer = null;
+  const manualRecordTimers = new Set();
+  let manualGeneration = 0;
+  let manualStep = 0;
+  let manualNextTime = 0;
   const chordButtons = document.getElementById("chord-buttons");
   const CHORD_PADS = [
     { label: "1", degree: 1, intervals: [0, 4, 7], suffix: "" },
@@ -2440,6 +2454,7 @@
 
     renderKeys();
     renderChordButtons();
+    if (manualChordId !== null) playManualChord(manualChordId);
     requestAnimationFrame(scrollHighlightedRootToCenter);
   }
 
@@ -2519,7 +2534,7 @@
       button.type = "button";
       button.className = "chord-pad";
       button.dataset.chord = String(id);
-      button.setAttribute("aria-pressed", "false");
+      button.setAttribute("aria-pressed", String(manualChordId === id));
       const degree = document.createElement("strong");
       degree.textContent = pad.label;
       const name = document.createElement("small");
@@ -2534,7 +2549,6 @@
         button.setAttribute("aria-pressed", "true");
         playManualChord(id);
       });
-      ["pointerup", "pointercancel", "lostpointercapture", "blur"].forEach((type) => button.addEventListener(type, () => button.setAttribute("aria-pressed", "false")));
       button.addEventListener("click", (event) => {
         if (event.detail === 0) playManualChord(id);
       });
@@ -2544,15 +2558,78 @@
 
   function playManualChord(id) {
     ensureAudioForPlayback();
-    const time = audioCtx.currentTime + 0.005;
-    const chord = chordPadNotes(CHORD_PADS[id]);
-    const nodes = playBandTone(chord[0] - 12, time, 1.2, "bass", 0.18, true);
-    chord.forEach((pitch) => {
-      nodes.push(...playBandTone(pitch + 12, time, 1.6, "keys", 0.09, true));
+    if (accompanimentRunning) stopAccompaniment();
+    const changing = manualChordId !== null;
+    stopManualChord();
+    manualChordId = id;
+    manualChordBus = audioCtx.createGain();
+    manualChordBus.gain.value = 0.6;
+    manualChordBus.connect(outputGain);
+    manualStep = 0;
+    manualNextTime = audioCtx.currentTime + (changing ? 0.05 : 0.005);
+    Array.from(chordButtons.children).forEach((button, i) => button.setAttribute("aria-pressed", String(i === id)));
+    updateAccompanimentControls();
+    scheduleManualChord();
+  }
+
+  function stopManualChord() {
+    clearTimeout(manualChordTimer);
+    manualChordTimer = null;
+    manualRecordTimers.forEach(clearTimeout);
+    manualRecordTimers.clear();
+    const end = audioCtx ? audioCtx.currentTime + 0.04 : 0;
+    const oldGeneration = manualGeneration++;
+    if (manualChordBus) {
+      const bus = manualChordBus;
+      bus.gain.cancelScheduledValues(audioCtx.currentTime);
+      bus.gain.setValueAtTime(bus.gain.value, audioCtx.currentTime);
+      bus.gain.linearRampToValueAtTime(0, end);
+      setTimeout(() => bus.disconnect(), 100);
+    }
+    manualChordNodes.forEach((entry) => entry.nodes.forEach((node) => { try { node.stop(end); } catch {} }));
+    if (isRecording) recordedNotes.forEach((note) => {
+      if (note.manualGeneration === oldGeneration) note.duration = Math.max(0.01, Math.min(note.duration, end - recordingStartTime - note.start));
     });
-    nodes.push(...playBandStrings(chord, time, 1.7, true));
-    manualChordNodes = manualChordNodes.filter((entry) => entry.end > time);
-    manualChordNodes.push({ nodes, end: time + 2.2 });
+    manualChordNodes = [];
+    manualChordBus = null;
+    manualChordId = null;
+    Array.from(chordButtons.children).forEach((button) => button.setAttribute("aria-pressed", "false"));
+  }
+
+  function scheduleManualChord() {
+    if (manualChordId === null || !audioCtx) return;
+    const beat = 60 / Number(tempoSlider.value);
+    const chord = chordPadNotes(CHORD_PADS[manualChordId]);
+    if (manualNextTime < audioCtx.currentTime - 0.1) manualNextTime = audioCtx.currentTime + 0.01;
+    while (manualNextTime < audioCtx.currentTime + 0.1) {
+      const time = manualNextTime;
+      const step = manualStep % 4;
+      const generation = manualGeneration;
+      const record = (callback) => {
+        const timer = setTimeout(() => {
+          manualRecordTimers.delete(timer);
+          if (generation !== manualGeneration) return;
+          const first = recordedNotes.length;
+          callback();
+          for (let i = first; i < recordedNotes.length; i++) recordedNotes[i].manualGeneration = generation;
+        }, Math.max(0, (time - audioCtx.currentTime) * 1000));
+        manualRecordTimers.add(timer);
+      };
+      const nodes = playBandDrum("hat", time, step % 2 ? 0.025 : 0.04, record, manualChordBus);
+      if (step % 2 === 0) nodes.push(...playBandDrum(step === 0 ? "kick" : "snare", time, step === 0 ? 0.18 : 0.08, record, manualChordBus));
+      if (step === 0 || step === 3) nodes.push(...playBandTone(chord[0] - 12, time, beat * (step === 0 ? 1.3 : 0.4), "bass", 0.19, record, manualChordBus));
+      const pitch = chord[(chord.length === 4 ? [0, 2, 1, 3] : [0, 2, 1, 2])[step]];
+      nodes.push(...playBandTone(pitch, time, beat * 0.8, "keys", 0.09, record, manualChordBus));
+      if (step === 0) {
+        chord.forEach((midi) => nodes.push(...playBandTone(midi, time, beat * 1.8, "keys", 0.035, record, manualChordBus)));
+        nodes.push(...playBandStrings(chord.map((midi) => midi - 12), time, beat * 2, record, manualChordBus));
+      }
+      manualChordNodes = manualChordNodes.filter((entry) => entry.end > audioCtx.currentTime);
+      manualChordNodes.push({ nodes, end: time + beat * 2 + 0.3 });
+      manualNextTime += beat / 2;
+      manualStep++;
+    }
+    manualChordTimer = setTimeout(scheduleManualChord, 25);
   }
 
   function refreshToneLabels() {
@@ -2706,7 +2783,7 @@
 
   function updateAccompanimentControls() {
     const stopLabels = { en: "Stop", zh: "停止", ja: "停止", ko: "정지", es: "Detener" };
-    const label = accompanimentRunning ? (stopLabels[selectedLanguage] || stopLabels.en) : text("accompaniment");
+    const label = (accompanimentRunning || manualChordId !== null) ? (stopLabels[selectedLanguage] || stopLabels.en) : text("accompaniment");
     [accompanimentButton, menuAccompanimentButton].forEach((button) => {
       button.textContent = label;
       button.title = label;
@@ -2737,12 +2814,12 @@
     return oscs;
   }
 
-  function playBandTone(midi, time, duration, voice, level, manual = false) {
+  function playBandTone(midi, time, duration, voice, level, manual = false, destination = outputGain) {
     const bass = voice === "bass";
     const record = () => recordMidiNote(midi, time, duration, bass ? 2 : 3, bass ? 88 : 68);
-    if (manual) record(); else scheduleAccompanimentUI(time, record);
+    if (typeof manual === "function") manual(record); else if (manual) record(); else scheduleAccompanimentUI(time, record);
     const gain = audioCtx.createGain();
-    gain.connect(outputGain);
+    gain.connect(destination);
     gain.gain.setValueAtTime(0, time);
     gain.gain.linearRampToValueAtTime(level, time + 0.012);
     gain.gain.exponentialRampToValueAtTime(level * 0.3, time + duration * 0.75);
@@ -2764,13 +2841,13 @@
     return nodes;
   }
 
-  function playBandStrings(chord, time, duration, manual = false) {
+  function playBandStrings(chord, time, duration, manual = false, destination = outputGain) {
     const gain = audioCtx.createGain();
     const filter = audioCtx.createBiquadFilter();
     filter.type = "lowpass";
     filter.frequency.value = 1600;
     filter.Q.value = 0.5;
-    filter.connect(gain).connect(outputGain);
+    filter.connect(gain).connect(destination);
     gain.gain.setValueAtTime(0, time);
     gain.gain.linearRampToValueAtTime(0.035, time + Math.min(0.22, duration * 0.25));
     gain.gain.setValueAtTime(0.035, time + duration * 0.75);
@@ -2779,7 +2856,7 @@
     chord.forEach((pitch) => {
       const midi = pitch + 12;
       const record = () => recordMidiNote(midi, time, duration, 4, 50);
-      if (manual) record(); else scheduleAccompanimentUI(time, record);
+      if (typeof manual === "function") manual(record); else if (manual) record(); else scheduleAccompanimentUI(time, record);
       [-5, 5].forEach((detune) => {
         const osc = audioCtx.createOscillator();
         osc.type = "sawtooth";
@@ -2797,12 +2874,13 @@
   }
 
   let drumNoise;
-  function playBandDrum(kind, time, level) {
+  function playBandDrum(kind, time, level, manual = false, destination = outputGain) {
     const kick = kind === "kick";
     const duration = kick ? 0.24 : kind === "snare" ? 0.16 : 0.055;
-    scheduleAccompanimentUI(time, () => recordMidiNote(kick ? 36 : kind === "snare" ? 38 : 42, time, duration, 9, Math.round(level * 350)));
+    const record = () => recordMidiNote(kick ? 36 : kind === "snare" ? 38 : 42, time, duration, 9, Math.round(level * 350));
+    if (typeof manual === "function") manual(record); else if (manual) record(); else scheduleAccompanimentUI(time, record);
     const gain = audioCtx.createGain();
-    gain.connect(outputGain);
+    gain.connect(destination);
     gain.gain.setValueAtTime(level, time);
     gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
     let source;
@@ -2859,8 +2937,7 @@
   }
 
   function stopAccompaniment() {
-    manualChordNodes.forEach((entry) => entry.nodes.forEach((node) => { try { node.stop(); } catch {} }));
-    manualChordNodes = [];
+    stopManualChord();
     Array.from(chordButtons.children).forEach((button) => button.setAttribute("aria-pressed", "false"));
     accompanimentRunning = false;
     accompanimentUiTimers.forEach((timer) => clearTimeout(timer));
@@ -2969,7 +3046,7 @@
   }
 
   function openAccompanimentDialog() {
-    if (accompanimentRunning) {
+    if (accompanimentRunning || manualChordId !== null) {
       stopAccompaniment();
       return;
     }
