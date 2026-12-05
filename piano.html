@@ -446,6 +446,11 @@
     display: block;
   }
 
+  #accompaniment-mode {
+    width: 100%;
+    padding: 0 12px;
+  }
+
   .pattern-row input {
     position: absolute;
     inset: 0;
@@ -825,8 +830,11 @@
     </div>
     <div class="pattern-grid">
       <label class="pattern-row">
-        <input id="broken-toggle" type="checkbox">
-        <span id="broken-label" class="toggle-button">分解</span>
+        <select id="accompaniment-mode" class="toggle-button" aria-label="伴奏模式">
+          <option value="single">单音</option>
+          <option value="broken">分解</option>
+          <option value="pop">流行</option>
+        </select>
       </label>
       <label class="pattern-row">
         <input id="loop-toggle" type="checkbox" checked>
@@ -845,7 +853,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261126-cache-v26";
+  const APP_VERSION = "20261205-cache-v27";
   const MAJOR_SCALE_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
   const KEY_LABELS = ["C", "C#/D♭", "D", "D#/E♭", "E", "F", "F#/G♭", "G", "G#/A♭", "A", "A#/B♭", "B"];
   const KEY_ORDER = [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5];
@@ -889,7 +897,7 @@
   const noteText = document.getElementById("note-text");
   const tempoSlider = document.getElementById("tempo-slider");
   const tempoValue = document.getElementById("tempo-value");
-  const brokenToggle = document.getElementById("broken-toggle");
+  const accompanimentMode = document.getElementById("accompaniment-mode");
   const loopToggle = document.getElementById("loop-toggle");
   const accompanimentNotice = document.getElementById("accompaniment-notice");
   const accompanimentError = document.getElementById("accompaniment-error");
@@ -907,7 +915,6 @@
   const accompanimentTitle = document.getElementById("accompaniment-title");
   const accompanimentHelp = document.getElementById("accompaniment-help");
   const tempoLabel = document.getElementById("tempo-label");
-  const brokenLabel = document.getElementById("broken-label");
   const loopLabel = document.getElementById("loop-label");
 
   const INSTRUMENTS = [
@@ -1279,7 +1286,7 @@
       noteText.value = entry.notes;
       tempoSlider.value = String(Math.min(180, Math.max(40, Number(entry.bpm) || 70)));
       tempoValue.textContent = tempoSlider.value + " BPM";
-      brokenToggle.checked = Boolean(entry.broken);
+      accompanimentMode.value = savedMode(entry);
       loopToggle.checked = entry.loop !== false;
       saveAccompanimentSettings();
     }
@@ -1299,7 +1306,7 @@
     if (!error && progressionLibrary.some((entry) => entry.id !== id && entry.name === name)) error = libraryText()[7];
     accompanimentError.textContent = error;
     if (error) return;
-    const entry = { id: id || crypto.randomUUID(), name, notes: noteText.value, bpm: Number(tempoSlider.value), broken: brokenToggle.checked, loop: loopToggle.checked };
+    const entry = { id: id || crypto.randomUUID(), name, notes: noteText.value, bpm: Number(tempoSlider.value), mode: accompanimentMode.value, loop: loopToggle.checked };
     const next = id ? progressionLibrary.map((item) => item.id === id ? entry : item) : [...progressionLibrary, entry];
     try {
       localStorage.setItem(PROGRESSION_LIBRARY_KEY, JSON.stringify(next));
@@ -1371,11 +1378,15 @@
     }
   }
 
+  function savedMode(settings) {
+    return ["single", "broken", "pop"].includes(settings.mode) ? settings.mode : settings.broken ? "broken" : "single";
+  }
+
   function readSavedAccompanimentSettings() {
     const defaults = {
       notes: noteText.value,
       bpm: Number(tempoSlider.value) || 70,
-      broken: brokenToggle.checked,
+      mode: accompanimentMode.value,
       loop: true,
     };
 
@@ -1387,7 +1398,7 @@
       return {
         notes: typeof settings.notes === "string" ? settings.notes : defaults.notes,
         bpm: Number.isFinite(bpm) ? Math.min(180, Math.max(40, bpm)) : defaults.bpm,
-        broken: Boolean(settings.broken),
+        mode: savedMode(settings),
         loop: settings.loop !== false,
       };
     } catch (error) {
@@ -1400,7 +1411,7 @@
       window.localStorage.setItem(ACCOMPANIMENT_SETTINGS_KEY, JSON.stringify({
         notes: noteText.value,
         bpm: Number(tempoSlider.value) || 70,
-        broken: brokenToggle.checked,
+        mode: accompanimentMode.value,
         loop: loopToggle.checked,
       }));
     } catch (error) {
@@ -1413,7 +1424,7 @@
     noteText.value = settings.notes;
     tempoSlider.value = String(settings.bpm);
     tempoValue.textContent = tempoSlider.value + " BPM";
-    brokenToggle.checked = settings.broken;
+    accompanimentMode.value = settings.mode;
     loopToggle.checked = settings.loop;
   }
 
@@ -1480,6 +1491,8 @@
     events.sort((a, b) => a.tick - b.tick || a.order - b.order);
 
     const track = [
+      0x00, 0xc2, 33,
+      0x00, 0xc3, 4,
       0x00, 0xff, 0x51, 0x03,
       (microsecondsPerQuarter >>> 16) & 0xff,
       (microsecondsPerQuarter >>> 8) & 0xff,
@@ -2497,12 +2510,14 @@
     videoCancel.textContent = text("cancel");
     videoForm.querySelector('button[type="submit"]').textContent = text("openVideo");
 
-    accompanimentTitle.textContent = text("melodyTitle");
+    accompanimentTitle.textContent = text("accompaniment");
     accompanimentHelp.textContent = text("melodyHelp");
     noteText.setAttribute("aria-label", text("noteInput"));
     tempoLabel.textContent = text("tempo");
     tempoSlider.setAttribute("aria-label", text("bpm"));
-    brokenLabel.textContent = text("broken");
+    const modeLabels = { en: ["Single", "Arpeggio", "Pop"], zh: ["单音", "分解", "流行"], ja: ["単音", "アルペジオ", "ポップ"], ko: ["단음", "아르페지오", "팝"], es: ["Nota", "Arpegio", "Pop"] };
+    Array.from(accompanimentMode.options).forEach((option, i) => option.textContent = (modeLabels[selectedLanguage] || modeLabels.en)[i]);
+    accompanimentMode.setAttribute("aria-label", text("accompaniment"));
     loopLabel.textContent = text("loop");
     accompanimentCancel.textContent = text("cancel");
     accompanimentForm.querySelector('button[type="submit"]').textContent = text("start");
@@ -2614,8 +2629,8 @@
     accompanimentUiTimers.add(timer);
   }
 
-  function playAccompanimentNote(midi, time, duration) {
-    const oscs = playScheduledNote(midi, time, duration);
+  function playAccompanimentNote(midi, time, duration, voice, level = 0.1) {
+    const oscs = voice ? playBandTone(midi, time, duration, voice, level) : playScheduledNote(midi, time, duration);
     let key;
     scheduleAccompanimentUI(time, () => {
       const inner = dualKeyboard ? upperInner : keyboardInner;
@@ -2626,6 +2641,93 @@
       if (key) key.classList.remove("accompaniment-playing");
     });
     return oscs;
+  }
+
+  function playBandTone(midi, time, duration, voice, level) {
+    const bass = voice === "bass";
+    scheduleAccompanimentUI(time, () => recordMidiNote(midi, time, duration, bass ? 2 : 3, bass ? 88 : 68));
+    const gain = audioCtx.createGain();
+    gain.connect(outputGain);
+    gain.gain.setValueAtTime(0, time);
+    gain.gain.linearRampToValueAtTime(level, time + 0.012);
+    gain.gain.exponentialRampToValueAtTime(level * 0.3, time + duration * 0.75);
+    gain.gain.linearRampToValueAtTime(0, time + duration + 0.06);
+    const frequency = 440 * 2 ** ((midi - 69) / 12);
+    const nodes = [1, 2, 3].map((partial, index) => {
+      const osc = audioCtx.createOscillator();
+      const partialGain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = frequency * partial;
+      partialGain.gain.value = (bass ? [0.85, 0.22, 0.06] : [0.75, 0.2, 0.08])[index];
+      osc.connect(partialGain).connect(gain);
+      osc.start(time);
+      osc.stop(time + duration + 0.08);
+      osc.onended = () => { osc.disconnect(); partialGain.disconnect(); };
+      return osc;
+    });
+    nodes[0].addEventListener("ended", () => gain.disconnect());
+    return nodes;
+  }
+
+  let drumNoise;
+  function playBandDrum(kind, time, level) {
+    const kick = kind === "kick";
+    const duration = kick ? 0.24 : kind === "snare" ? 0.16 : 0.055;
+    scheduleAccompanimentUI(time, () => recordMidiNote(kick ? 36 : kind === "snare" ? 38 : 42, time, duration, 9, Math.round(level * 350)));
+    const gain = audioCtx.createGain();
+    gain.connect(outputGain);
+    gain.gain.setValueAtTime(level, time);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+    let source;
+    let filter;
+    if (kick) {
+      source = audioCtx.createOscillator();
+      source.frequency.setValueAtTime(130, time);
+      source.frequency.exponentialRampToValueAtTime(45, time + 0.12);
+      source.connect(gain);
+    } else {
+      if (!drumNoise || drumNoise.sampleRate !== audioCtx.sampleRate) {
+        drumNoise = audioCtx.createBuffer(1, audioCtx.sampleRate, audioCtx.sampleRate);
+        const data = drumNoise.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      }
+      source = audioCtx.createBufferSource();
+      source.buffer = drumNoise;
+      filter = audioCtx.createBiquadFilter();
+      filter.type = "highpass";
+      filter.frequency.value = kind === "snare" ? 1200 : 7000;
+      source.connect(filter).connect(gain);
+    }
+    source.start(time);
+    source.stop(time + duration + 0.01);
+    source.onended = () => { source.disconnect(); if (filter) filter.disconnect(); gain.disconnect(); };
+    return [source];
+  }
+
+  function popChord(note) {
+    const minor = [2, 3, 6, 7].includes(note.degree);
+    return [note.midi, note.midi + (minor ? 3 : 4), note.midi + (note.degree === 7 ? 6 : 7)];
+  }
+
+  function schedulePopSegment(note, time, beatSeconds, segment) {
+    const nodes = [];
+    const chord = note ? popChord(note) : null;
+    for (let step = 0; step < 4; step++) {
+      const at = time + step * beatSeconds / 2;
+      const beat = segment * 2 + step / 2;
+      nodes.push(...playBandDrum("hat", at, step % 2 ? 0.035 : 0.055));
+      if (step % 2 === 0) {
+        nodes.push(...playBandDrum(beat % 2 === 0 ? "kick" : "snare", at, beat % 2 === 0 ? 0.24 : 0.12));
+      }
+      if (!chord) continue;
+      if (step === 0 || step === 3) {
+        nodes.push(...playAccompanimentNote(chord[0] - 12, at, beatSeconds * (step === 0 ? 1.25 : 0.4), "bass", step === 0 ? 0.21 : 0.13));
+      }
+      const midi = chord[[0, 2, 1, 2][step]] + 12;
+      nodes.push(...playAccompanimentNote(midi, at, beatSeconds * 0.7, "keys", step === 0 ? 0.12 : 0.09));
+      if (step === 0) chord.forEach((pitch) => nodes.push(...playAccompanimentNote(pitch + 12, at, beatSeconds * 1.8, "keys", 0.035)));
+    }
+    return nodes;
   }
 
   function stopAccompaniment() {
@@ -2652,9 +2754,9 @@
     accompanimentEntries = [];
   }
 
-  function scheduleAccompanimentCycle(notes, beatSeconds, isBroken, includePrep) {
+  function scheduleAccompanimentCycle(notes, beatSeconds, mode, includePrep, nextStart, carriedNote = null, segmentOffset = 0) {
     if (!audioCtx) return;
-    const now = audioCtx.currentTime + 0.08;
+    const now = nextStart || audioCtx.currentTime + 0.08;
     const entries = [];
     let melodyStart = now;
 
@@ -2669,6 +2771,7 @@
       melodyStart = now + 4 * beatSeconds;
     }
 
+    let activeNote = carriedNote;
     notes.forEach((item, index) => {
       const startTime = melodyStart + index * beatSeconds * 2;
       scheduleAccompanimentUI(startTime, () => {
@@ -2676,9 +2779,14 @@
         Array.from(progression.children).forEach((step, i) => step.classList.toggle("current", i === index));
         positionProgressionCursor();
       });
+      if (item.note.midi !== null) activeNote = item.note;
+      if (mode === "pop") {
+        entries.push({ oscs: schedulePopSegment(activeNote, startTime, beatSeconds, segmentOffset + index) });
+        return;
+      }
       if (item.note.midi === null) return;
 
-      const oscs = isBroken
+      const oscs = mode === "broken"
         ? brokenPattern(item, notes[index + 1]).flatMap((note) => (
             playAccompanimentNote(note.midi, startTime + note.step * beatSeconds / 2, beatSeconds / 2)
           ))
@@ -2686,21 +2794,22 @@
       entries.push({ oscs });
     });
 
-    accompanimentEntries = entries;
+    const cycleEnd = melodyStart + notes.length * beatSeconds * 2;
+    accompanimentEntries = accompanimentEntries.filter((entry) => entry.end > audioCtx.currentTime);
+    accompanimentEntries.push(...entries.map((entry) => ({ ...entry, end: cycleEnd + 10 })));
 
     if (loopToggle.checked) {
-      const cycleEnd = melodyStart + notes.length * beatSeconds * 2;
-      const delayMs = Math.max(0, (cycleEnd - audioCtx.currentTime - 0.02) * 1000);
+      const delayMs = Math.max(0, (cycleEnd - audioCtx.currentTime - 0.2) * 1000);
       accompanimentLoopTimer = window.setTimeout(() => {
         accompanimentLoopTimer = null;
-        scheduleAccompanimentCycle(notes, beatSeconds, isBroken, false);
+        scheduleAccompanimentCycle(notes, beatSeconds, mode, false, cycleEnd, activeNote, segmentOffset + notes.length);
       }, delayMs);
     } else {
       scheduleAccompanimentUI(melodyStart + notes.length * beatSeconds * 2, stopAccompaniment);
     }
   }
 
-  function startAccompaniment(notes, bpm, isBroken) {
+  function startAccompaniment(notes, bpm, mode) {
     stopAccompaniment();
     ensureAudioForPlayback();
 
@@ -2724,8 +2833,8 @@
     updateAccompanimentControls();
     positionProgressionCursor();
     const beatSeconds = 60 / bpm;
-    scheduleAccompanimentCycle(notes, beatSeconds, isBroken, true);
-    accompanimentNotice.textContent = isBroken ? text("readyBroken") : text("readyMelody");
+    scheduleAccompanimentCycle(notes, beatSeconds, mode, true);
+    accompanimentNotice.textContent = mode === "broken" ? text("readyBroken") : text("readyMelody");
   }
 
   function openAccompanimentDialog() {
@@ -2962,7 +3071,7 @@
     tempoValue.textContent = tempoSlider.value + " BPM";
     saveAccompanimentSettings();
   });
-  brokenToggle.addEventListener("change", saveAccompanimentSettings);
+  accompanimentMode.addEventListener("change", saveAccompanimentSettings);
   loopToggle.addEventListener("change", saveAccompanimentSettings);
   noteText.addEventListener("input", (event) => {
     formatNoteInput(event);
@@ -2983,7 +3092,7 @@
 
     accompanimentError.textContent = "";
     saveAccompanimentSettings();
-    startAccompaniment(parsed, Number(tempoSlider.value), brokenToggle.checked);
+    startAccompaniment(parsed, Number(tempoSlider.value), accompanimentMode.value);
     closeAccompanimentDialog();
   });
   videoButton.addEventListener("click", openVideoDialog);
