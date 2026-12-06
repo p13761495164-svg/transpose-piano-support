@@ -228,6 +228,11 @@
   #discard-record-button.visible {
     display: inline-block;
   }
+  #cancel-record-button {
+    flex: 0 0 36px; width: 36px; height: 32px; padding: 0;
+    border: 1px solid #dc2626; border-radius: 6px;
+    background: #fff; color: #b91c1c; font-size: 23px; cursor: pointer;
+  }
 
   #tone-popover,
   #language-popover,
@@ -713,7 +718,7 @@
   #app.chord-mode #keyboard-scroll { flex: 1 1 0; min-height: 0; }
   #app.chord-mode #keyboard-inner { min-height: 0; }
   #app.chord-mode .black-key { height: calc((100% - var(--key-top)) / 2); }
-  #chord-buttons { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); flex: 1; gap: 6px; }
+  #chord-buttons { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); flex: 1; gap: 6px; }
   .chord-pad { min-width: 0; border: 1px solid #b8bec6; border-radius: 6px; background: #fff; color: #111; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; touch-action: manipulation; }
   .chord-pad strong { font-size: 19px; }
   .chord-pad small { font-size: 13px; }
@@ -797,6 +802,7 @@
       <button id="record-button" type="button" title="录音" aria-label="录音">录音</button>
       <button id="discard-record-button" type="button" title="废弃重录" aria-label="废弃重录">重录</button>
     </div>
+    <button id="cancel-record-button" type="button" aria-label="取消录音" title="取消录音" hidden>×</button>
     <div id="midi-control">
       <button id="midi-button" type="button" title="导入" aria-label="导入">导入</button>
       <input id="midi-file-input" type="file" accept=".mid,.midi,.musicxml,.xml,audio/midi,audio/x-midi,application/xml,text/xml" hidden>
@@ -876,7 +882,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261206-cache-v30";
+  const APP_VERSION = "20261206-cache-v31";
   const MAJOR_SCALE_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
   const KEY_LABELS = ["C", "C#/D♭", "D", "D#/E♭", "E", "F", "F#/G♭", "G", "G#/A♭", "A", "A#/B♭", "B"];
   const KEY_ORDER = [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5];
@@ -914,9 +920,11 @@
     { label: "5", degree: 5, intervals: [0, 4, 7], suffix: "" },
     { label: "6m", degree: 6, intervals: [0, 3, 7], suffix: "m" },
     { label: "7dim", degree: 7, intervals: [0, 3, 6], suffix: "dim" },
-    { label: "1⁷", degree: 1, intervals: [0, 4, 7, 10], suffix: "7" },
-    { label: "♯4ø7", degree: 4, sharp: 1, intervals: [0, 3, 6, 10], suffix: "m7♭5" },
-    { label: "3M", degree: 3, intervals: [0, 4, 7], suffix: "" },
+    { label: "1Mm7", degree: 1, intervals: [0, 4, 7, 10], suffix: "7", lower: true },
+    { label: "♯4ø7", degree: 4, sharp: 1, intervals: [0, 3, 6, 10], suffix: "m7♭5", lower: true },
+    { label: "3M", degree: 3, intervals: [0, 4, 7], suffix: "", lower: true },
+    { label: "2M", degree: 2, intervals: [0, 4, 7], suffix: "", lower: true },
+    { label: "6M", degree: 6, intervals: [0, 4, 7], suffix: "", lower: true },
   ];
   const toolsControl = document.getElementById("tools-control");
   const toolsButton = document.getElementById("tools-button");
@@ -933,6 +941,7 @@
   const tonePopover = document.getElementById("tone-popover");
   const accompanimentButton = document.getElementById("accompaniment-button");
   const recordButton = document.getElementById("record-button");
+  const cancelRecordButton = document.getElementById("cancel-record-button");
   const discardRecordButton = document.getElementById("discard-record-button");
   const midiButton = document.getElementById("midi-button");
   const midiFileInput = document.getElementById("midi-file-input");
@@ -1917,6 +1926,10 @@
   }
 
   function updateRecordButton() {
+    const cancelLabels = { en: "Cancel recording", zh: "取消录音", ja: "録音をキャンセル", ko: "녹음 취소", es: "Cancelar grabación" };
+    cancelRecordButton.hidden = !isRecording;
+    cancelRecordButton.title = cancelLabels[selectedLanguage] || cancelLabels.en;
+    cancelRecordButton.setAttribute("aria-label", cancelRecordButton.title);
     recordButton.classList.toggle("recording", isRecording);
     recordButton.textContent = isRecording ? text("recording") : text("record");
     recordButton.title = isRecording ? text("recording") : text("record");
@@ -1938,6 +1951,13 @@
     ensureAudioForPlayback();
     isRecording = true;
     recordingStartTime = audioCtx.currentTime;
+    recordedNotes = [];
+    accompanimentNotice.textContent = "";
+    updateRecordButton();
+  }
+
+  function cancelRecording() {
+    isRecording = false;
     recordedNotes = [];
     accompanimentNotice.textContent = "";
     updateRecordButton();
@@ -2534,6 +2554,8 @@
       button.type = "button";
       button.className = "chord-pad";
       button.dataset.chord = String(id);
+      button.style.gridColumn = String(pad.degree);
+      button.style.gridRow = pad.lower ? "2" : [5, 7].includes(pad.degree) ? "1 / 3" : "1";
       button.setAttribute("aria-pressed", String(manualChordId === id));
       const degree = document.createElement("strong");
       degree.textContent = pad.label;
@@ -2615,8 +2637,7 @@
         }, Math.max(0, (time - audioCtx.currentTime) * 1000));
         manualRecordTimers.add(timer);
       };
-      const nodes = playBandDrum("hat", time, step % 2 ? 0.025 : 0.04, record, manualChordBus);
-      if (step % 2 === 0) nodes.push(...playBandDrum(step === 0 ? "kick" : "snare", time, step === 0 ? 0.18 : 0.08, record, manualChordBus));
+      const nodes = playPopDrums(time, manualStep, record, manualChordBus);
       if (step === 0 || step === 3) nodes.push(...playBandTone(chord[0] - 12, time, beat * (step === 0 ? 1.3 : 0.4), "bass", 0.19, record, manualChordBus));
       const pitch = chord[(chord.length === 4 ? [0, 2, 1, 3] : [0, 2, 1, 2])[step]];
       nodes.push(...playBandTone(pitch, time, beat * 0.8, "keys", 0.09, record, manualChordBus));
@@ -2906,7 +2927,33 @@
     source.start(time);
     source.stop(time + duration + 0.01);
     source.onended = () => { source.disconnect(); if (filter) filter.disconnect(); gain.disconnect(); };
-    return [source];
+    const nodes = [source];
+    if (kind === "snare") {
+      const body = audioCtx.createOscillator();
+      const bodyGain = audioCtx.createGain();
+      body.frequency.setValueAtTime(190, time);
+      body.frequency.exponentialRampToValueAtTime(120, time + 0.1);
+      bodyGain.gain.setValueAtTime(level * 0.8, time);
+      bodyGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.13);
+      body.connect(bodyGain).connect(destination);
+      body.start(time);
+      body.stop(time + 0.16);
+      body.onended = () => { body.disconnect(); bodyGain.disconnect(); };
+      nodes.push(body);
+    }
+    return nodes;
+  }
+
+  function playPopDrums(time, eighth, manual = false, destination = outputGain) {
+    const position = eighth % 8;
+    const nodes = playBandDrum("hat", time, position % 2 ? 0.035 : 0.055, manual, destination);
+    if (position === 0 || position === 4 || position === 7) {
+      nodes.push(...playBandDrum("kick", time, position === 7 ? 0.13 : 0.23, manual, destination));
+    }
+    if (position === 2 || position === 6) {
+      nodes.push(...playBandDrum("snare", time, 0.14, manual, destination));
+    }
+    return nodes;
   }
 
   function popChord(note) {
@@ -2920,11 +2967,7 @@
     if (chord && fromStep === 0) nodes.push(...playBandStrings(chord, time, beatSeconds * 2));
     for (let step = fromStep; step < toStep; step++) {
       const at = time + step * beatSeconds / 2;
-      const beat = segment * 2 + step / 2;
-      nodes.push(...playBandDrum("hat", at, step % 2 ? 0.035 : 0.055));
-      if (step % 2 === 0) {
-        nodes.push(...playBandDrum(beat % 2 === 0 ? "kick" : "snare", at, beat % 2 === 0 ? 0.24 : 0.12));
-      }
+      nodes.push(...playPopDrums(at, segment * 4 + step));
       if (!chord) continue;
       if (step === 0 || step === 3) {
         nodes.push(...playAccompanimentNote(chord[0] - 12, at, beatSeconds * (step === 0 ? 1.25 : 0.4), "bass", step === 0 ? 0.21 : 0.13));
@@ -3272,6 +3315,7 @@
   accompanimentButton.addEventListener("click", openAccompanimentDialog);
   recordButton.addEventListener("click", toggleRecording);
   discardRecordButton.addEventListener("click", discardAndRestartRecording);
+  cancelRecordButton.addEventListener("click", cancelRecording);
   midiButton.addEventListener("click", () => midiFileInput.click());
   midiFileInput.addEventListener("change", () => importScoreFile(midiFileInput.files && midiFileInput.files[0]));
   accompanimentCancel.addEventListener("click", closeAccompanimentDialog);
