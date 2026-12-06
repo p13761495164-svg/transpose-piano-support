@@ -422,6 +422,9 @@
 
   #video-url:focus,
   #note-text:focus { border-color: #111; }
+  .note-input-wrap { position: relative; }
+  .note-input-wrap #note-text { padding-right: 40px; }
+  #clear-progression { position: absolute; right: 6px; bottom: 10px; width: 30px; height: 30px; padding: 0; border: 0; background: #eee; color: #555; border-radius: 4px; font-size: 20px; cursor: pointer; }
   #progression-entry-buttons { display: grid; gap: 5px; margin: 8px 0; }
   .entry-button-row { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
   .entry-button-row:last-child { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -856,7 +859,10 @@
       <input id="progression-name" type="text" maxlength="80" autocomplete="off" aria-label="进行名称">
       <button id="save-progression" type="button">保存</button>
     </div>
-    <textarea id="note-text" autocomplete="off" spellcheck="false" aria-label="单音输入">4 5 3 6 4 5 6 -</textarea>
+    <div class="note-input-wrap">
+      <textarea id="note-text" autocomplete="off" spellcheck="false" aria-label="单音输入">4 5 3 6 4 5 6 -</textarea>
+      <button id="clear-progression" type="button" aria-label="Clear" title="Clear">×</button>
+    </div>
     <div id="progression-entry-buttons">
       <div class="entry-button-row">
         <button type="button" data-token="1">1</button><button type="button" data-token="2">2</button><button type="button" data-token="3">3</button><button type="button" data-token="4">4</button><button type="button" data-token="5">5</button><button type="button" data-token="6">6</button><button type="button" data-token="7">7</button><button type="button" data-token="0">0</button><button type="button" data-token="-">-</button>
@@ -895,7 +901,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261206-cache-v33";
+  const APP_VERSION = "20261206-cache-v34";
   const MAJOR_SCALE_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
   const KEY_LABELS = ["C", "C#/D♭", "D", "D#/E♭", "E", "F", "F#/G♭", "G", "G#/A♭", "A", "A#/B♭", "B"];
   const KEY_ORDER = [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5];
@@ -2807,7 +2813,9 @@
       .trim()
       .split(/\s+/)
       .filter(Boolean)
-      .map((token) => ({ token, note: parseMelodyToken(token) }));
+      .flatMap((token) => /^[0-7]{2}$/.test(token)
+        ? [...token].map((digit) => ({ token: digit, note: parseMelodyToken(digit), beats: 1 }))
+        : [{ token, note: parseMelodyToken(token), beats: 2 }]);
   }
 
   function positionProgressionCursor() {
@@ -3049,16 +3057,20 @@
     }
 
     let activeNote = carriedNote;
+    let elapsedBeats = 0;
     notes.forEach((item, index) => {
-      const startTime = melodyStart + index * beatSeconds * 2;
+      const beats = item.beats || 2;
+      const segment = segmentOffset + elapsedBeats / 2;
+      const startTime = melodyStart + elapsedBeats * beatSeconds;
+      elapsedBeats += beats;
       scheduleAccompanimentUI(startTime, () => {
         progression.querySelectorAll(".prep-step").forEach((step) => step.remove());
         Array.from(progression.children).forEach((step, i) => step.classList.toggle("current", i === index));
         positionProgressionCursor();
       });
-      if (item.note.rest) {
-        activeNote = null;
-        // Cut all preceding tails at the rest boundary, including the previous loop.
+      if (item.note.rest || (item.note.midi !== null && activeNote &&
+          (item.note.midi !== activeNote.midi || JSON.stringify(item.note.intervals) !== JSON.stringify(activeNote.intervals)))) {
+        // Clear the previous harmony at changes and rests, including loop boundaries.
         [...accompanimentEntries, ...entries].forEach((entry) => {
           if (entry.restCutoff !== undefined && entry.restCutoff <= startTime) return;
           entry.restCutoff = startTime;
@@ -3071,25 +3083,25 @@
             if (note.channel !== 0 && note.start < boundary) note.duration = Math.min(note.duration, boundary - note.start);
           });
         });
-        return;
       }
+      if (item.note.rest) { activeNote = null; return; }
       if (item.note.midi !== null) activeNote = item.note;
       if (mode === "pop") {
         if (!activeNote) return;
-        entries.push({ oscs: schedulePopSegment(activeNote, startTime, beatSeconds, segmentOffset + index) });
+        entries.push({ oscs: schedulePopSegment(activeNote, startTime, beatSeconds, segment, null, 0, beats * 2) });
         return;
       }
       if (item.note.midi === null) return;
 
       const oscs = mode === "broken"
         ? brokenPattern(item, notes[index + 1]).flatMap((note) => (
-            playAccompanimentNote(note.midi, startTime + note.step * beatSeconds / 2, beatSeconds / 2)
+            playAccompanimentNote(note.midi, startTime + note.step * beatSeconds * beats / 4, beatSeconds * beats / 4)
           ))
-        : playAccompanimentNote(item.note.midi, startTime, beatSeconds * 2);
+        : playAccompanimentNote(item.note.midi, startTime, beatSeconds * beats);
       entries.push({ oscs });
     });
 
-    const cycleEnd = melodyStart + notes.length * beatSeconds * 2;
+    const cycleEnd = melodyStart + elapsedBeats * beatSeconds;
     accompanimentEntries = accompanimentEntries.filter((entry) => entry.end > audioCtx.currentTime);
     accompanimentEntries.push(...entries.map((entry) => ({ ...entry, end: cycleEnd + 10 })));
 
@@ -3097,10 +3109,10 @@
       const delayMs = Math.max(0, (cycleEnd - audioCtx.currentTime - 0.2) * 1000);
       accompanimentLoopTimer = window.setTimeout(() => {
         accompanimentLoopTimer = null;
-        scheduleAccompanimentCycle(notes, beatSeconds, mode, false, cycleEnd, activeNote, segmentOffset + notes.length);
+        scheduleAccompanimentCycle(notes, beatSeconds, mode, false, cycleEnd, activeNote, segmentOffset + elapsedBeats / 2);
       }, delayMs);
     } else {
-      scheduleAccompanimentUI(melodyStart + notes.length * beatSeconds * 2, stopAccompaniment);
+      scheduleAccompanimentUI(cycleEnd, stopAccompaniment);
     }
   }
 
@@ -3300,7 +3312,7 @@
       noteText.selectionStart = noteText.selectionEnd = noteText.value.length;
       return;
     }
-    if (/^[0-7-]$/.test(event.data) && !noteText.value.endsWith(" ")) {
+    if (event.data === "-" && !noteText.value.endsWith(" ")) {
       noteText.value += " ";
       noteText.selectionStart = noteText.value.length;
       noteText.selectionEnd = noteText.value.length;
@@ -3380,6 +3392,11 @@
   loopToggle.addEventListener("change", saveAccompanimentSettings);
   noteText.addEventListener("input", (event) => {
     formatNoteInput(event);
+    saveAccompanimentSettings();
+  });
+  document.getElementById("clear-progression").addEventListener("click", () => {
+    noteText.value = "";
+    accompanimentError.textContent = "";
     saveAccompanimentSettings();
   });
   document.querySelectorAll("#progression-entry-buttons button").forEach((button) => {
