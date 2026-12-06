@@ -727,7 +727,7 @@
   #app.chord-mode #keyboard-inner { min-height: 0; }
   #app.chord-mode .black-key { height: calc((100% - var(--key-top)) / 2); }
   #chord-buttons { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); flex: 1; width: 50%; align-self: flex-start; gap: 6px; }
-  .chord-pad { min-width: 0; border: 1px solid #b8bec6; border-radius: 6px; background: #fff; color: #111; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; touch-action: manipulation; }
+  .chord-pad { min-width: 0; border: 1px solid #b8bec6; border-radius: 6px; background: #fff; color: #111; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
   .chord-pad strong { font-size: 19px; }
   .chord-pad small { font-size: 13px; }
   @media (max-width: 600px) {
@@ -901,7 +901,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261206-cache-v36";
+  const APP_VERSION = "20261206-cache-v37";
   const MAJOR_SCALE_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
   const KEY_LABELS = ["C", "C#/D♭", "D", "D#/E♭", "E", "F", "F#/G♭", "G", "G#/A♭", "A", "A#/B♭", "B"];
   const KEY_ORDER = [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5];
@@ -1314,6 +1314,7 @@
   const pointerMidi = new Map();
   const pointerState = new Map();
   let audioRecoveryTimer = null;
+  let audioRebuildTimer = null;
   const INSTRUMENT_STORAGE_KEY = "transpose-piano-instrument";
   const KEY_STORAGE_KEY = "transpose-piano-key";
   const ACCOMPANIMENT_SETTINGS_KEY = "transpose-piano-accompaniment";
@@ -2038,6 +2039,8 @@
   }
 
   function resetAudioContext() {
+    window.clearTimeout(audioRebuildTimer);
+    audioRebuildTimer = null;
     stopAccompaniment();
     oscMap.forEach(stopOscillators);
     oscMap.clear();
@@ -2098,25 +2101,20 @@
     if (outputGain && audioCtx && typeof audioCtx.currentTime === "number") {
       outputGain.gain.setTargetAtTime(volume, audioCtx.currentTime, 0.01);
     }
-    if (allowRebuild && audioCtx && audioCtx.state !== "running") {
-      window.setTimeout(() => {
-        if (audioCtx && audioCtx.state !== "running") {
+    if (allowRebuild && audioCtx && audioCtx.state !== "running" && audioRebuildTimer === null) {
+      const context = audioCtx;
+      // Multiple fingers must share the context while its asynchronous resume completes.
+      audioRebuildTimer = window.setTimeout(() => {
+        audioRebuildTimer = null;
+        if (audioCtx === context && context.state !== "running") {
           initAudio(true);
         }
-      }, 180);
+      }, 1000);
     }
   }
 
   function ensureAudioForPlayback() {
-    if (audioCtx && (audioCtx.state === "interrupted" || audioCtx.state === "closed")) {
-      initAudio(true);
-    } else {
-      initAudio();
-    }
-
-    if (audioCtx && audioCtx.state !== "running") {
-      initAudio(true);
-    }
+    resumeAudio(true);
   }
 
   function stopOscillators(entry) {
@@ -3068,9 +3066,8 @@
         Array.from(progression.children).forEach((step, i) => step.classList.toggle("current", i === index));
         positionProgressionCursor();
       });
-      if (item.note.rest || (item.note.midi !== null && activeNote &&
-          (item.note.midi !== activeNote.midi || JSON.stringify(item.note.intervals) !== JSON.stringify(activeNote.intervals)))) {
-        // Clear the previous harmony at changes and rests, including loop boundaries.
+      if (item.note.rest) {
+        // Explicit rests silence accompaniment; ordinary chord changes keep natural tails.
         [...accompanimentEntries, ...entries].forEach((entry) => {
           if (entry.restCutoff !== undefined && entry.restCutoff <= startTime) return;
           entry.restCutoff = startTime;
