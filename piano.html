@@ -882,7 +882,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261206-cache-v31";
+  const APP_VERSION = "20261206-cache-v32";
   const MAJOR_SCALE_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
   const KEY_LABELS = ["C", "C#/D♭", "D", "D#/E♭", "E", "F", "F#/G♭", "G", "G#/A♭", "A", "A#/B♭", "B"];
   const KEY_ORDER = [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5];
@@ -2646,7 +2646,7 @@
         nodes.push(...playBandStrings(chord.map((midi) => midi - 12), time, beat * 2, record, manualChordBus));
       }
       manualChordNodes = manualChordNodes.filter((entry) => entry.end > audioCtx.currentTime);
-      manualChordNodes.push({ nodes, end: time + beat * 2 + 0.3 });
+      manualChordNodes.push({ nodes, end: time + beat * 2 + 0.8 });
       manualNextTime += beat / 2;
       manualStep++;
     }
@@ -2823,8 +2823,10 @@
 
   function playAccompanimentNote(midi, time, duration, voice, level = 0.1) {
     const oscs = voice ? playBandTone(midi, time, duration, voice, level) : playScheduledNote(midi, time, duration);
+    if (keyboardMode === 2) return oscs;
     let key;
     scheduleAccompanimentUI(time, () => {
+      if (keyboardMode === 2) return;
       const inner = dualKeyboard ? upperInner : keyboardInner;
       key = inner.querySelector('[data-midi="' + midi + '"]');
       if (key) key.classList.add("accompaniment-playing");
@@ -2866,26 +2868,29 @@
     const gain = audioCtx.createGain();
     const filter = audioCtx.createBiquadFilter();
     filter.type = "lowpass";
-    filter.frequency.value = 1600;
+    filter.frequency.value = 950;
     filter.Q.value = 0.5;
     filter.connect(gain).connect(destination);
     gain.gain.setValueAtTime(0, time);
-    gain.gain.linearRampToValueAtTime(0.035, time + Math.min(0.22, duration * 0.25));
-    gain.gain.setValueAtTime(0.035, time + duration * 0.75);
-    gain.gain.linearRampToValueAtTime(0, time + duration + 0.22);
+    // Complementary fades keep repeated pads soft instead of pulsing every two beats.
+    const fade = Math.min(0.65, duration * 0.8);
+    const level = 0.01 * 3 / chord.length;
+    gain.gain.linearRampToValueAtTime(level, time + fade);
+    gain.gain.setValueAtTime(level, time + duration);
+    gain.gain.linearRampToValueAtTime(0, time + duration + fade);
     const nodes = [];
     chord.forEach((pitch) => {
       const midi = pitch + 12;
-      const record = () => recordMidiNote(midi, time, duration, 4, 50);
+      const record = () => recordMidiNote(midi, time, duration, 4, 34);
       if (typeof manual === "function") manual(record); else if (manual) record(); else scheduleAccompanimentUI(time, record);
       [-5, 5].forEach((detune) => {
         const osc = audioCtx.createOscillator();
-        osc.type = "sawtooth";
+        osc.type = "triangle";
         osc.frequency.value = 440 * 2 ** ((midi - 69) / 12);
         osc.detune.value = detune;
         osc.connect(filter);
         osc.start(time);
-        osc.stop(time + duration + 0.24);
+        osc.stop(time + duration + fade + 0.02);
         osc.onended = () => osc.disconnect();
         nodes.push(osc);
       });
