@@ -422,6 +422,11 @@
 
   #video-url:focus,
   #note-text:focus { border-color: #111; }
+  #progression-entry-buttons { display: grid; gap: 5px; margin: 8px 0; }
+  .entry-button-row { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
+  .entry-button-row:last-child { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .entry-button-row button { min-width: 0; height: 34px; padding: 0 2px; border: 1px solid #c5cad0; border-radius: 4px; background: #f7f8fa; color: #111; font-size: 13px; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+  .entry-button-row button:active { background: #dbeafe; }
 
   .tempo-row {
     display: grid;
@@ -852,6 +857,14 @@
       <button id="save-progression" type="button">保存</button>
     </div>
     <textarea id="note-text" autocomplete="off" spellcheck="false" aria-label="单音输入">4 5 3 6 4 5 6 -</textarea>
+    <div id="progression-entry-buttons">
+      <div class="entry-button-row">
+        <button type="button" data-token="1">1</button><button type="button" data-token="2">2</button><button type="button" data-token="3">3</button><button type="button" data-token="4">4</button><button type="button" data-token="5">5</button><button type="button" data-token="6">6</button><button type="button" data-token="7">7</button><button type="button" data-token="0">0</button><button type="button" data-token="-">-</button>
+      </div>
+      <div class="entry-button-row">
+        <button type="button" data-token="1Mm7">1Mm7</button><button type="button" data-token="2M">2M</button><button type="button" data-token="3M">3M</button><button type="button" data-token="#4">#4</button><button type="button" data-token="6M">6M</button>
+      </div>
+    </div>
     <div class="tempo-row">
       <span id="tempo-label">速度</span>
       <input id="tempo-slider" type="range" min="40" max="180" value="70" aria-label="每分钟拍数">
@@ -882,7 +895,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261206-cache-v32";
+  const APP_VERSION = "20261206-cache-v33";
   const MAJOR_SCALE_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
   const KEY_LABELS = ["C", "C#/D♭", "D", "D#/E♭", "E", "F", "F#/G♭", "G", "G#/A♭", "A", "A#/B♭", "B"];
   const KEY_ORDER = [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5];
@@ -2716,8 +2729,15 @@
   }
 
   function parseMelodyToken(token) {
+    if (token === "0") return { label: "0", midi: null, rest: true };
     if (token === "-") {
       return { label: "-", midi: null };
+    }
+
+    const special = { "1Mm7": 7, "2M": 10, "3M": 9, "#4": 8, "6M": 11 };
+    if (Object.hasOwn(special, token)) {
+      const pad = CHORD_PADS[special[token]];
+      return { label: token, degree: pad.degree, midi: chordPadNotes(pad)[0], intervals: pad.intervals };
     }
 
     const match = token.match(/^([1-7])([#b]?)$/i);
@@ -2747,7 +2767,7 @@
   }
 
   function brokenPattern(item, nextItem) {
-    if (!nextItem || !nextItem.note || nextItem.note.midi !== null) {
+    if (!nextItem || !nextItem.note || nextItem.note.midi !== null || nextItem.note.rest) {
       return [
         { midi: item.note.midi, step: 0 },
         { midi: item.note.midi + 7, step: 1 },
@@ -2962,6 +2982,7 @@
   }
 
   function popChord(note) {
+    if (note.intervals) return note.intervals.map((interval) => note.midi + interval);
     const minor = [2, 3, 6, 7].includes(note.degree);
     return [note.midi, note.midi + (minor ? 3 : 4), note.midi + (note.degree === 7 ? 6 : 7)];
   }
@@ -3035,8 +3056,26 @@
         Array.from(progression.children).forEach((step, i) => step.classList.toggle("current", i === index));
         positionProgressionCursor();
       });
+      if (item.note.rest) {
+        activeNote = null;
+        // Cut all preceding tails at the rest boundary, including the previous loop.
+        [...accompanimentEntries, ...entries].forEach((entry) => {
+          if (entry.restCutoff !== undefined && entry.restCutoff <= startTime) return;
+          entry.restCutoff = startTime;
+          entry.oscs.forEach((osc) => { try { osc.stop(startTime); } catch {} });
+        });
+        scheduleAccompanimentUI(startTime, () => {
+          document.querySelectorAll(".accompaniment-playing").forEach((key) => key.classList.remove("accompaniment-playing"));
+          if (isRecording) recordedNotes.forEach((note) => {
+            const boundary = startTime - recordingStartTime;
+            if (note.channel !== 0 && note.start < boundary) note.duration = Math.min(note.duration, boundary - note.start);
+          });
+        });
+        return;
+      }
       if (item.note.midi !== null) activeNote = item.note;
       if (mode === "pop") {
+        if (!activeNote) return;
         entries.push({ oscs: schedulePopSegment(activeNote, startTime, beatSeconds, segmentOffset + index) });
         return;
       }
@@ -3255,7 +3294,13 @@
     if (event.inputType !== "insertText" || !event.data) return;
     if (noteText.selectionStart !== noteText.value.length || noteText.selectionEnd !== noteText.value.length) return;
 
-    if (/^[1-7-]$/.test(event.data) && !noteText.value.endsWith(" ")) {
+    const suffixMerged = noteText.value.replace(/([1-7])\s*(M)\s*(m)?\s*(7)?$/, "$1$2$3$4 ");
+    if (suffixMerged !== noteText.value) {
+      noteText.value = suffixMerged;
+      noteText.selectionStart = noteText.selectionEnd = noteText.value.length;
+      return;
+    }
+    if (/^[0-7-]$/.test(event.data) && !noteText.value.endsWith(" ")) {
       noteText.value += " ";
       noteText.selectionStart = noteText.value.length;
       noteText.selectionEnd = noteText.value.length;
@@ -3336,6 +3381,18 @@
   noteText.addEventListener("input", (event) => {
     formatNoteInput(event);
     saveAccompanimentSettings();
+  });
+  document.querySelectorAll("#progression-entry-buttons button").forEach((button) => {
+    button.addEventListener("pointerdown", (event) => event.preventDefault());
+    button.addEventListener("click", () => {
+      const start = noteText.selectionStart;
+      const end = noteText.selectionEnd;
+      const before = noteText.value.slice(0, start);
+      const value = (before && !/\s$/.test(before) ? " " : "") + button.dataset.token + " ";
+      noteText.setRangeText(value, start, end, "end");
+      accompanimentError.textContent = "";
+      saveAccompanimentSettings();
+    });
   });
   accompanimentForm.addEventListener("submit", (event) => {
     event.preventDefault();
