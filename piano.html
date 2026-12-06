@@ -901,7 +901,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261206-cache-v35";
+  const APP_VERSION = "20261206-cache-v36";
   const MAJOR_SCALE_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
   const KEY_LABELS = ["C", "C#/D♭", "D", "D#/E♭", "E", "F", "F#/G♭", "G", "G#/A♭", "A", "A#/B♭", "B"];
   const KEY_ORDER = [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5];
@@ -2134,26 +2134,6 @@
     return INSTRUMENTS.find((instrument) => instrument.id === selectedInstrument) || INSTRUMENTS[2];
   }
 
-  function clearMelodyTails(boundary = audioCtx.currentTime) {
-    let cleared = false;
-    oscMap.forEach((entry, midi) => {
-      if (entry.startedAt >= boundary) return;
-      cleared = true;
-      stopOscillators(entry);
-      oscMap.delete(midi);
-      markActive(midi, false);
-    });
-    if (cleared && oscMap.size === 0 && window.speechSynthesis) window.speechSynthesis.cancel();
-    if (isRecording) {
-      const end = boundary - recordingStartTime;
-      recordedNotes.forEach((note) => {
-        if (note.channel === 0 && note.start < end) {
-          note.duration = Math.max(0, Math.min(note.duration, end - note.start));
-        }
-      });
-    }
-  }
-
   function solfegeForMidi(midi) {
     const pitchClass = midi % 12;
     const scale = scalePitchClasses();
@@ -2285,7 +2265,7 @@
         oscMap.delete(midi);
         markActive(midi, false);
       }, 720);
-      oscMap.set(midi, { oscs, tid, startedAt: audioCtx.currentTime });
+      oscMap.set(midi, { oscs, tid });
       markActive(midi, true, source);
       return;
     }
@@ -2325,7 +2305,7 @@
       markActive(midi, false);
     }, (instrument.decay + 0.2) * 1000);
 
-    oscMap.set(midi, { oscs, tid, startedAt: t });
+    oscMap.set(midi, { oscs, tid });
     markActive(midi, true, source);
   }
 
@@ -2619,7 +2599,6 @@
 
   function playManualChord(id) {
     ensureAudioForPlayback();
-    if (manualChordId !== id) clearMelodyTails();
     if (accompanimentRunning) stopAccompaniment();
     const changing = manualChordId !== null;
     stopManualChord();
@@ -3098,7 +3077,6 @@
           entry.oscs.forEach((osc) => { try { osc.stop(startTime); } catch {} });
         });
         scheduleAccompanimentUI(startTime, () => {
-          clearMelodyTails(startTime);
           document.querySelectorAll(".accompaniment-playing").forEach((key) => key.classList.remove("accompaniment-playing"));
           if (isRecording) recordedNotes.forEach((note) => {
             const boundary = startTime - recordingStartTime;
