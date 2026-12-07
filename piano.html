@@ -743,6 +743,14 @@
     .chord-pad small { font-size: 10px; overflow-wrap: anywhere; max-width: 100%; }
   }
   .chord-pad[aria-pressed="true"] { color: #fff; background: #245e9c; border-color: #245e9c; }
+  #app.chord-mode.chords-left #piano-area { grid-template-columns: clamp(150px, 30%, 320px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  #app.chord-mode.chords-left #chord-panel { grid-column: 1; grid-row: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 4px; padding-left: max(4px, env(safe-area-inset-left, 0px)); }
+  #app.chord-mode.chords-left #keyboard-scroll { grid-column: 2; grid-row: 1; }
+  #app.chord-mode.chords-left #chord-buttons { display: contents; }
+  #app.chord-mode.chords-left .chord-pad { grid-column: var(--side-column) !important; grid-row: var(--side-row) !important; padding: 2px; overflow-wrap: anywhere; }
+  #app.chord-mode.chords-left .chord-pad strong { font-size: 13px; }
+  #app.chord-mode.chords-left .chord-pad small { font-size: 11px; max-width: 100%; }
+  #app.chord-mode.chords-left #swap-chord-layout { position: static; grid-column: 3; grid-row: 5; width: auto; height: auto; min-width: 0; }
   #language-button { position: relative; }
   #keyboard-mode-badge { position: absolute; right: 2px; bottom: 0; font-size: 10px; font-weight: bold; line-height: 12px; background: inherit; }
   #keyboard-scroll-upper::-webkit-scrollbar { display: none; }
@@ -907,7 +915,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261207-cache-v38";
+  const APP_VERSION = "20261207-cache-v39";
   const MAJOR_SCALE_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
   const KEY_LABELS = ["C", "C#/D♭", "D", "D#/E♭", "E", "F", "F#/G♭", "G", "G#/A♭", "A", "A#/B♭", "B"];
   const KEY_ORDER = [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5];
@@ -928,6 +936,7 @@
   const upperInner = document.getElementById("keyboard-inner-upper");
   let dualKeyboard = false;
   let keyboardMode = 0;
+  let chordLayout = 0;
   let manualChordNodes = [];
   let manualChordId = null;
   let manualChordBus = null;
@@ -2577,6 +2586,9 @@
       button.type = "button";
       button.className = "chord-pad";
       button.dataset.chord = String(id);
+      const sidePositions = [[1,1], [1,2], [1,3], [2,1], [2,2], [3,1], [3,2], [4,1], [5,1], [4,3], [4,2], [5,2]];
+      button.style.setProperty("--side-row", sidePositions[id][0]);
+      button.style.setProperty("--side-column", sidePositions[id][1]);
       button.style.gridColumn = String(pad.degree);
       button.style.gridRow = pad.lower ? "2" : [5, 7].includes(pad.degree) ? "1 / 3" : "1";
       button.setAttribute("aria-pressed", String(manualChordId === id));
@@ -3337,8 +3349,11 @@
   }
 
   document.getElementById("swap-chord-layout").addEventListener("click", (event) => {
-    const swapped = app.classList.toggle("chords-below");
-    event.currentTarget.setAttribute("aria-pressed", String(swapped));
+    chordLayout = (chordLayout + 1) % 3;
+    app.classList.toggle("chords-below", chordLayout === 1);
+    app.classList.toggle("chords-left", chordLayout === 2);
+    event.currentTarget.setAttribute("aria-pressed", String(chordLayout !== 0));
+    requestAnimationFrame(scrollHighlightedRootToCenter);
   });
   languageButton.addEventListener("click", (event) => {
     event.stopPropagation();
