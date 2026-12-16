@@ -903,8 +903,7 @@
     <div class="pattern-grid">
       <label class="pattern-row">
         <select id="accompaniment-mode" class="toggle-button" aria-label="伴奏模式">
-          <option value="single">单音</option>
-          <option value="broken">分解</option>
+          <option value="kalimba">卡林巴伴奏</option>
           <option value="pop">流行</option>
         </select>
       </label>
@@ -925,8 +924,10 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261216-cache-v42";
+  const APP_VERSION = "20261216-cache-v43";
   let arrangementStyle = 0;
+  let kalimbaStyle = 0;
+  let runningAccompanimentMode = "kalimba";
   const MAJOR_SCALE_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
   const KEY_LABELS = ["C", "C#/D♭", "D", "D#/E♭", "E", "F", "F#/G♭", "G", "G#/A♭", "A", "A#/B♭", "B"];
   const KEY_ORDER = [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5];
@@ -1479,7 +1480,7 @@
   }
 
   function savedMode(settings) {
-    return ["single", "broken", "pop"].includes(settings.mode) ? settings.mode : settings.broken ? "broken" : "single";
+    return settings.mode === "pop" ? "pop" : "kalimba";
   }
 
   function readSavedAccompanimentSettings() {
@@ -1494,6 +1495,7 @@
       const rawSettings = window.localStorage.getItem(ACCOMPANIMENT_SETTINGS_KEY);
       if (!rawSettings) return defaults;
       const settings = JSON.parse(rawSettings);
+      kalimbaStyle = [0, 1, 2].includes(settings.kalimbaStyle) ? settings.kalimbaStyle : (settings.mode === "broken" || settings.broken ? 1 : 0);
       const bpm = Number(settings.bpm);
       return {
         notes: typeof settings.notes === "string" ? settings.notes : defaults.notes,
@@ -1512,6 +1514,7 @@
         notes: noteText.value,
         bpm: Number(tempoSlider.value) || 70,
         mode: accompanimentMode.value,
+        kalimbaStyle,
         loop: loopToggle.checked,
       }));
     } catch (error) {
@@ -2337,17 +2340,16 @@
     return baseMidi + ((pitchClass - (baseMidi % 12) + 12) % 12);
   }
 
-  function playScheduledNote(midi, startTime, midiDuration = currentMidiDuration(), shouldRecord = true) {
+  function playScheduledNote(midi, startTime, midiDuration = currentMidiDuration(), shouldRecord = true, instrumentId = null) {
     ensureAudioForPlayback();
     if (shouldRecord) recordMidiNote(midi, startTime, midiDuration, 1, 86);
-
-    if (currentInstrument().id === "solfege") {
+    const selected = instrumentId ? INSTRUMENTS.find((item) => item.id === instrumentId) : currentInstrument();
+    if (selected.id === "solfege") {
       speakSolfege(midi, startTime);
       return playSolfegeFallback(midi, startTime);
     }
 
     const frequency = 440 * Math.pow(2, (midi - 69) / 12);
-    const selected = currentInstrument();
     const instrument = selected.id === "solfege" ? INSTRUMENTS[2] : selected;
     const master = audioCtx.createGain();
     const filter = audioCtx.createBiquadFilter();
@@ -2757,7 +2759,7 @@
     noteText.setAttribute("aria-label", text("noteInput"));
     tempoLabel.textContent = text("tempo");
     tempoSlider.setAttribute("aria-label", text("bpm"));
-    const modeLabels = { en: ["Single", "Arpeggio", "Pop"], zh: ["单音", "分解", "流行"], ja: ["単音", "アルペジオ", "ポップ"], ko: ["단음", "아르페지오", "팝"], es: ["Nota", "Arpegio", "Pop"] };
+    const modeLabels = { en: ["Kalimba", "Pop"], zh: ["卡林巴伴奏", "流行"], ja: ["カリンバ伴奏", "ポップ"], ko: ["칼림바 반주", "팝"], es: ["Kalimba", "Pop"] };
     Array.from(accompanimentMode.options).forEach((option, i) => option.textContent = (modeLabels[selectedLanguage] || modeLabels.en)[i]);
     accompanimentMode.setAttribute("aria-label", text("accompaniment"));
     loopLabel.textContent = text("loop");
@@ -2837,6 +2839,14 @@
     ];
   }
 
+  function denseKalimbaPattern(note) {
+    const root = note.midi;
+    const octave = root + 12;
+    const second = midiForDegreeAbove(degreeAfter(note.degree, 1), octave);
+    return [root, root + (note.intervals ? note.intervals[2] : 7), octave, second,
+      midiForDegreeAbove(degreeAfter(note.degree, 2), second)];
+  }
+
   function parseMelody(value) {
     return value
       .replace(/[−–—－]/g, "-")
@@ -2881,7 +2891,7 @@
   }
 
   function playAccompanimentNote(midi, time, duration, voice, level = 0.1) {
-    const oscs = voice ? playBandTone(midi, time, duration, voice, level) : playScheduledNote(midi, time, duration);
+    const oscs = voice ? playBandTone(midi, time, duration, voice, level) : playScheduledNote(midi, time, duration, true, "kalimba");
     if (keyboardMode !== 1) return oscs;
     let key;
     scheduleAccompanimentUI(time, () => {
@@ -3139,12 +3149,23 @@
       }
       if (item.note.midi === null) return;
 
-      const oscs = mode === "broken"
-        ? brokenPattern(item, notes[index + 1]).flatMap((note) => (
-            playAccompanimentNote(note.midi, startTime + note.step * beatSeconds * beats / 4, beatSeconds * beats / 4)
-          ))
-        : playAccompanimentNote(item.note.midi, startTime, beatSeconds * beats);
-      entries.push({ oscs });
+      const entry = { oscs: [] };
+      entries.push(entry);
+      scheduleAccompanimentUI(startTime - 0.08, () => {
+        if (kalimbaStyle === 2) {
+          denseKalimbaPattern(item.note).slice(0, beats * 4).forEach((midi, step) => {
+            entry.oscs.push(...playAccompanimentNote(midi, startTime + step * beatSeconds / 4,
+              step === 4 ? Math.max(beatSeconds / 4, (beats - 1) * beatSeconds) : beatSeconds / 4));
+          });
+        } else if (kalimbaStyle === 1) {
+          brokenPattern(item, notes[index + 1]).forEach((note) => {
+            entry.oscs.push(...playAccompanimentNote(note.midi, startTime + note.step * beatSeconds * beats / 4, beatSeconds * beats / 4));
+          });
+        } else entry.oscs.push(...playAccompanimentNote(item.note.midi, startTime, beatSeconds * beats));
+        if (entry.restCutoff !== undefined) entry.oscs.forEach((osc) => {
+          try { osc.stop(entry.restCutoff); } catch {}
+        });
+      });
     });
 
     const cycleEnd = melodyStart + elapsedBeats * beatSeconds;
@@ -3164,7 +3185,8 @@
 
   function startAccompaniment(notes, bpm, mode) {
     stopAccompaniment();
-    document.getElementById("arrangement-button").hidden = mode !== "pop";
+    runningAccompanimentMode = mode;
+    document.getElementById("arrangement-button").hidden = false;
     updateArrangementButton();
     ensureAudioForPlayback();
 
@@ -3378,17 +3400,23 @@
   }
 
   function updateArrangementButton() {
-    const labels = { zh: ["前奏", "主歌", "副歌"], ja: ["イントロ", "Aメロ", "サビ"], en: ["Intro", "Verse", "Chorus"], ko: ["전주", "벌스", "후렴"], es: ["Intro", "Verso", "Coro"] };
+    const labels = runningAccompanimentMode === "pop"
+      ? { zh: ["前奏", "主歌", "副歌"], ja: ["イントロ", "Aメロ", "サビ"], en: ["Intro", "Verse", "Chorus"], ko: ["전주", "벌스", "후렴"], es: ["Intro", "Verso", "Coro"] }
+      : { zh: ["单音", "分解", "高密度分解"], ja: ["単音", "分解", "高速分解"], en: ["Single", "Arpeggio", "Dense arp."], ko: ["단음", "분산", "고밀도 분산"], es: ["Nota", "Arpegio", "Arp. denso"] };
+    const style = runningAccompanimentMode === "pop" ? arrangementStyle : kalimbaStyle;
     const button = document.getElementById("arrangement-button");
-    button.textContent = (labels[selectedLanguage] || labels.en)[arrangementStyle];
-    button.title = button.textContent + " → " + (labels[selectedLanguage] || labels.en)[(arrangementStyle + 1) % 3];
+    button.textContent = (labels[selectedLanguage] || labels.en)[style];
+    button.title = button.textContent + " → " + (labels[selectedLanguage] || labels.en)[(style + 1) % 3];
   }
   document.getElementById("arrangement-button").addEventListener("click", () => {
-    arrangementStyle = (arrangementStyle + 1) % 3;
+    if (runningAccompanimentMode === "pop") arrangementStyle = (arrangementStyle + 1) % 3;
+    else kalimbaStyle = (kalimbaStyle + 1) % 3;
+    saveAccompanimentSettings();
     updateArrangementButton();
   });
   document.getElementById("swap-chord-layout").addEventListener("click", (event) => {
     chordLayout = (chordLayout + 1) % 3;
+    saveKeyboardLayout();
     app.classList.toggle("chords-below", chordLayout === 1);
     app.classList.toggle("chords-left", chordLayout === 2);
     event.currentTarget.setAttribute("aria-pressed", String(chordLayout !== 0));
@@ -3398,6 +3426,7 @@
     event.stopPropagation();
     if (keyboardMode === 2 || (keyboardMode + 1) % 3 === 2) stopAccompaniment();
     keyboardMode = (keyboardMode + 1) % 3;
+    saveKeyboardLayout();
     dualKeyboard = keyboardMode === 1;
     document.querySelectorAll(".accompaniment-playing").forEach((key) => key.classList.remove("accompaniment-playing"));
     app.classList.toggle("dual-keyboard", dualKeyboard);
@@ -3580,6 +3609,23 @@
     });
   }
 
+  function saveKeyboardLayout() {
+    try { localStorage.setItem("tp-keyboard-layout", JSON.stringify({ keyboardMode, chordLayout })); } catch {}
+  }
+  function restoreKeyboardLayout() {
+    try {
+      const saved = JSON.parse(localStorage.getItem("tp-keyboard-layout") || "{}");
+      keyboardMode = [0, 1, 2].includes(saved.keyboardMode) ? saved.keyboardMode : 0;
+      chordLayout = [0, 1, 2].includes(saved.chordLayout) ? saved.chordLayout : 0;
+    } catch {}
+    dualKeyboard = keyboardMode === 1;
+    app.classList.toggle("dual-keyboard", dualKeyboard);
+    app.classList.toggle("chord-mode", keyboardMode === 2);
+    app.classList.toggle("chords-below", chordLayout === 1);
+    app.classList.toggle("chords-left", chordLayout === 2);
+    document.getElementById("swap-chord-layout").setAttribute("aria-pressed", String(chordLayout !== 0));
+  }
+  restoreKeyboardLayout();
   renderSelector();
   selectedLanguage = readSavedLanguage();
   renderToneSelector();
