@@ -927,7 +927,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261217-cache-v44";
+  const APP_VERSION = "20261217-cache-v45";
   let manualKalimba = false;
   let manualArpeggioChord = null;
   let manualArpeggioStep = 0;
@@ -2640,7 +2640,7 @@
       if (manualArpeggioChord !== id) manualArpeggioStep = 0;
       manualArpeggioChord = id;
       const pad = CHORD_PADS[id];
-      const pattern = denseKalimbaPattern({ midi: chordPadNotes(pad)[0], degree: pad.degree, intervals: pad.intervals });
+      const pattern = manualKalimbaPattern(pad);
       const midi = pattern[manualArpeggioStep];
       manualArpeggioStep = (manualArpeggioStep + 1) % pattern.length;
       const time = audioCtx.currentTime;
@@ -2862,6 +2862,22 @@
       { midi: nextDegreeMidi, step: 3 },
       { midi: midiForDegreeAbove(degreeAfter(item.note.degree, 2), nextDegreeMidi), step: 4 },
     ];
+  }
+
+  function manualKalimbaPattern(pad) {
+    const patterns = {
+      "3m": [0, 7, 12, 15, 19],
+      "1Mm7": [0, 7, 10, 12, 16],
+      "3M": [0, 7, 12, 16, 19],
+      "2M": [0, 7, 12, 14, 16],
+      "6M": [0, 7, 12, 14, 16],
+      "♯4ø7": [0, 6, 12, 15, 18],
+      "7dim": [0, 6, 10, 12, 15],
+    };
+    const root = chordPadNotes(pad)[0];
+    return patterns[pad.label]
+      ? patterns[pad.label].map((interval) => root + interval)
+      : denseKalimbaPattern({ midi: root, degree: pad.degree, intervals: pad.intervals });
   }
 
   function denseKalimbaPattern(note) {
