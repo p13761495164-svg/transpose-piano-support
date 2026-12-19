@@ -763,6 +763,16 @@
   }
   #language-button { position: relative; }
   #manual-style-button { display: none; }
+  #manual-settings { width: min(340px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); overflow: auto; box-sizing: border-box; padding: 18px; border: 1px solid #ccc; border-radius: 8px; color: #111; background: white; }
+  #manual-settings::backdrop { background: #0006; }
+  #manual-settings { margin: auto; inset: 0; }
+  #manual-settings h2 { font-size: 18px; margin: 0 0 12px; }
+  #manual-settings fieldset { border: 0; padding: 0; margin: 0 0 14px; }
+  #manual-settings legend { font-size: 13px; color: #666; margin-bottom: 6px; }
+  #manual-settings label { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; cursor: pointer; }
+  #manual-settings .actions { display: flex; justify-content: flex-end; gap: 8px; }
+  #manual-settings .actions button { padding: 8px 16px; border: 1px solid #ccc; border-radius: 5px; background: white; color: #111; }
+  #manual-settings .actions button[type="submit"] { background: #111; color: white; }
   #keyboard-mode-badge { position: absolute; right: 2px; bottom: 0; font-size: 10px; font-weight: bold; line-height: 12px; background: inherit; }
   #keyboard-scroll-upper::-webkit-scrollbar { display: none; }
   #language-button[aria-pressed="true"] { background: #111; color: #fff; }
@@ -852,7 +862,7 @@
   <div id="piano-area">
     <div id="chord-panel">
       <div id="chord-buttons"></div>
-      <button id="manual-style-button" type="button" aria-pressed="false">Pop</button>
+      <button id="manual-style-button" type="button" aria-haspopup="dialog">Pop</button>
       <button id="swap-chord-layout" type="button" title="Swap positions" aria-label="Swap positions" aria-pressed="false">⇅</button>
     </div>
     <div id="keyboard-scroll-upper"><div id="keyboard-inner-upper"></div></div>
@@ -862,6 +872,20 @@
   </div>
 </div>
 
+<dialog id="manual-settings" aria-labelledby="manual-settings-title">
+  <form id="manual-settings-form">
+    <h2 id="manual-settings-title">伴奏设置</h2>
+    <fieldset><legend id="manual-mode-label">模式</legend>
+      <label><input type="radio" name="manual-mode" value="pop"><span id="manual-pop-label">流行伴奏</span></label>
+      <label><input type="radio" name="manual-mode" value="kalimba"><span id="manual-kalimba-label">卡林巴</span></label>
+    </fieldset>
+    <fieldset><legend id="manual-pitch-label">音高</legend>
+      <label><input type="radio" name="manual-pitch" value="0"><span id="manual-high-label">高音伴奏（当前音高）</span></label>
+      <label><input type="radio" name="manual-pitch" value="-12"><span id="manual-low-label">低一个八度</span></label>
+    </fieldset>
+    <div class="actions"><button type="button" id="manual-settings-cancel">取消</button><button type="submit" id="manual-settings-save">确定</button></div>
+  </form>
+</dialog>
 <div id="video-modal" role="dialog" aria-modal="true" aria-labelledby="video-title">
   <form class="video-dialog" id="video-form">
     <h2 id="video-title">YouTube 伴奏练习</h2>
@@ -927,7 +951,8 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261217-cache-v45";
+  const APP_VERSION = "20261219-cache-v46";
+  let manualOctaveOffset = 0;
   let manualKalimba = false;
   let manualArpeggioChord = null;
   let manualArpeggioStep = 0;
@@ -2641,7 +2666,7 @@
       manualArpeggioChord = id;
       const pad = CHORD_PADS[id];
       const pattern = manualKalimbaPattern(pad);
-      const midi = pattern[manualArpeggioStep];
+      const midi = pattern[manualArpeggioStep] + manualOctaveOffset;
       manualArpeggioStep = (manualArpeggioStep + 1) % pattern.length;
       const time = audioCtx.currentTime;
       const duration = INSTRUMENTS.find((instrument) => instrument.id === "kalimba").decay;
@@ -2693,7 +2718,7 @@
   function scheduleManualChord() {
     if (manualChordId === null || !audioCtx) return;
     const beat = 60 / Number(tempoSlider.value);
-    const chord = chordPadNotes(CHORD_PADS[manualChordId]);
+    const chord = chordPadNotes(CHORD_PADS[manualChordId]).map((midi) => midi + manualOctaveOffset);
     if (manualNextTime < audioCtx.currentTime - 0.1) manualNextTime = audioCtx.currentTime + 0.01;
     while (manualNextTime < audioCtx.currentTime + 0.1) {
       const time = manualNextTime;
@@ -3445,14 +3470,35 @@
     const names = labels[selectedLanguage] || labels.en;
     const button = document.getElementById("manual-style-button");
     button.textContent = names[Number(manualKalimba)];
-    button.title = button.textContent + " → " + names[Number(!manualKalimba)];
+    const strings = {
+      zh: ["伴奏设置", "模式", "流行伴奏", "卡林巴", "音高", "高音伴奏（当前音高）", "低一个八度", "取消", "确定"],
+      en: ["Accompaniment", "Style", "Pop", "Kalimba", "Register", "High (original)", "One octave lower", "Cancel", "Apply"],
+      ja: ["伴奏設定", "スタイル", "ポップ", "カリンバ", "音域", "高音（従来の音域）", "1オクターブ低く", "取消", "適用"],
+      ko: ["반주 설정", "스타일", "팝", "칼림바", "음역", "높음 (기존)", "한 옥타브 낮게", "취소", "적용"],
+      es: ["Acompañamiento", "Estilo", "Pop", "Kalimba", "Registro", "Alto (original)", "Una octava más bajo", "Cancelar", "Aplicar"],
+    };
+    const values = strings[selectedLanguage] || strings.en;
+    ["manual-settings-title", "manual-mode-label", "manual-pop-label", "manual-kalimba-label", "manual-pitch-label", "manual-high-label", "manual-low-label", "manual-settings-cancel", "manual-settings-save"].forEach((id, i) => document.getElementById(id).textContent = values[i]);
+    button.title = values[0];
     button.setAttribute("aria-label", button.title);
-    button.setAttribute("aria-pressed", String(manualKalimba));
   }
   document.getElementById("manual-style-button").addEventListener("click", () => {
-    stopAccompaniment();
-    manualKalimba = !manualKalimba;
-    updateManualStyleButton();
+    document.querySelector('input[name="manual-mode"][value="' + (manualKalimba ? "kalimba" : "pop") + '"]').checked = true;
+    document.querySelector('input[name="manual-pitch"][value="' + manualOctaveOffset + '"]').checked = true;
+    document.getElementById("manual-settings").showModal();
+  });
+  document.getElementById("manual-settings-cancel").addEventListener("click", () => document.getElementById("manual-settings").close());
+  document.getElementById("manual-settings-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const kalimba = document.querySelector('input[name="manual-mode"]:checked').value === "kalimba";
+    const offset = Number(document.querySelector('input[name="manual-pitch"]:checked').value);
+    if (kalimba !== manualKalimba || offset !== manualOctaveOffset) {
+      stopAccompaniment();
+      manualKalimba = kalimba;
+      manualOctaveOffset = offset;
+      updateManualStyleButton();
+    }
+    document.getElementById("manual-settings").close();
   });
   function updateArrangementButton() {
     const labels = runningAccompanimentMode === "pop"
