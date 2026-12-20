@@ -951,7 +951,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261220-cache-v48";
+  const APP_VERSION = "20261220-cache-v49";
   let manualOctaveOffset = 0;
   let manualKalimba = false;
   let manualArpeggioChord = null;
@@ -1050,7 +1050,7 @@
 
   const INSTRUMENTS = [
     { id: "piano", wave: "sine", partials: [1, 2.001, 3.004, 4.009, 5.016, 6.025, 7.036, 8.049], levels: [0.8, 0.48, 0.28, 0.17, 0.11, 0.07, 0.045, 0.025], attack: 0.002, decay: 2.8, brightness: 10500, partialDecay: true },
-    { id: "electric", wave: "sine", partials: [1, 2, 3.01, 4], levels: [1, 0.42, 0.2, 0.1], attack: 0.012, decay: 3.8, brightness: 2600 },
+    { id: "electric", wave: "sine", partials: [1, 2, 3.01, 4, 6.02], levels: [0.9, 0.48, 0.25, 0.14, 0.07], attack: 0.003, decay: 3.8, brightness: 7200, partialDecay: true },
     { id: "kalimba", wave: "sine", partials: [1, 4.03], levels: [1, 0.3], attack: 0.004, decay: 3, brightness: 5200 },
     { id: "musicbox", wave: "sine", partials: [1, 2, 3, 5.02], levels: [1, 0.22, 0.18, 0.12], attack: 0.002, decay: 2.8, brightness: 7000 },
     { id: "marimba", wave: "sine", partials: [1, 3.99, 9.02], levels: [1, 0.23, 0.08], attack: 0.003, decay: 1.8, brightness: 3200 },
@@ -1511,6 +1511,23 @@
     }
   }
 
+  function restoreManualSettings() {
+    try {
+      const settings = JSON.parse(localStorage.getItem("tp-manual-accompaniment") || "{}");
+      manualKalimba = settings.mode === "kalimba";
+      manualOctaveOffset = settings.octave === -12 ? -12 : 0;
+    } catch {}
+  }
+
+  function saveManualSettings() {
+    try {
+      localStorage.setItem("tp-manual-accompaniment", JSON.stringify({
+        mode: manualKalimba ? "kalimba" : "pop",
+        octave: manualOctaveOffset,
+      }));
+    } catch {}
+  }
+
   function saveKey(keyIndex) {
     try {
       window.localStorage.setItem(KEY_STORAGE_KEY, String(keyIndex));
@@ -1535,6 +1552,7 @@
       const rawSettings = window.localStorage.getItem(ACCOMPANIMENT_SETTINGS_KEY);
       if (!rawSettings) return defaults;
       const settings = JSON.parse(rawSettings);
+      arrangementStyle = [0, 1, 2].includes(settings.arrangementStyle) ? settings.arrangementStyle : 0;
       kalimbaStyle = [0, 1, 2].includes(settings.kalimbaStyle) ? settings.kalimbaStyle : (settings.mode === "broken" || settings.broken ? 1 : 0);
       const bpm = Number(settings.bpm);
       return {
@@ -1555,6 +1573,7 @@
         bpm: Number(tempoSlider.value) || 70,
         mode: accompanimentMode.value,
         kalimbaStyle,
+        arrangementStyle,
         loop: loopToggle.checked,
       }));
     } catch (error) {
@@ -2423,7 +2442,7 @@
     const instrument = selected.id === "solfege" ? INSTRUMENTS[2] : selected;
     const sustained = isSustainedInstrument(instrument);
     const holdDuration = Math.max(instrument.attack, midiDuration);
-    const endTime = startTime + (sustained ? holdDuration + 0.22 : instrument.decay + 0.08);
+    const endTime = startTime + (sustained ? holdDuration + 1.52 : instrument.decay + 0.08);
     const master = audioCtx.createGain();
     const filter = audioCtx.createBiquadFilter();
     filter.type = "lowpass";
@@ -2479,11 +2498,11 @@
       const level = 0.0001 + 0.3299 * Math.min(1, Math.max(0, (t - entry.startedAt) / entry.attack));
       entry.master.gain.cancelScheduledValues(t);
       entry.master.gain.setValueAtTime(level, t);
-      entry.master.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
-      entry.oscs.forEach((osc) => osc.stop(t + 0.22));
+      entry.master.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
+      entry.oscs.forEach((osc) => osc.stop(t + 1.52));
       entry.tid = setTimeout(() => {
         if (oscMap.get(voiceKey) === entry) oscMap.delete(voiceKey);
-      }, 240);
+      }, 1540);
     }
     if (![...pointerMidi.values()].includes(midi)) markActive(midi, false);
   }
@@ -3565,6 +3584,7 @@
       manualOctaveOffset = offset;
       updateManualStyleButton();
     }
+    saveManualSettings();
     document.getElementById("manual-settings").close();
   });
   function updateArrangementButton() {
@@ -3797,6 +3817,7 @@
     document.getElementById("swap-chord-layout").setAttribute("aria-pressed", String(chordLayout !== 0));
   }
   restoreKeyboardLayout();
+  restoreManualSettings();
   renderSelector();
   selectedLanguage = readSavedLanguage();
   renderToneSelector();
