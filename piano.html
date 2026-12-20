@@ -951,7 +951,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261219-cache-v46";
+  const APP_VERSION = "20261220-cache-v47";
   let manualOctaveOffset = 0;
   let manualKalimba = false;
   let manualArpeggioChord = null;
@@ -1049,7 +1049,7 @@
   const loopLabel = document.getElementById("loop-label");
 
   const INSTRUMENTS = [
-    { id: "piano", wave: "triangle", partials: [1, 2, 3, 4.1], levels: [1, 0.34, 0.18, 0.08], attack: 0.006, decay: 3.3, brightness: 3800 },
+    { id: "piano", wave: "sine", partials: [1, 2.001, 3.004, 4.009, 5.016, 6.025, 7.036, 8.049], levels: [0.8, 0.48, 0.28, 0.17, 0.11, 0.07, 0.045, 0.025], attack: 0.002, decay: 2.8, brightness: 10500, partialDecay: true },
     { id: "electric", wave: "sine", partials: [1, 2, 3.01, 4], levels: [1, 0.42, 0.2, 0.1], attack: 0.012, decay: 3.8, brightness: 2600 },
     { id: "kalimba", wave: "sine", partials: [1, 4.03], levels: [1, 0.3], attack: 0.004, decay: 3, brightness: 5200 },
     { id: "musicbox", wave: "sine", partials: [1, 2, 3, 5.02], levels: [1, 0.22, 0.18, 0.12], attack: 0.002, decay: 2.8, brightness: 7000 },
@@ -1059,6 +1059,10 @@
     { id: "organ", wave: "sine", partials: [1, 2, 3, 4], levels: [1, 0.5, 0.28, 0.14], attack: 0.025, decay: 4.6, brightness: 4600 },
     { id: "pad", wave: "sawtooth", partials: [1, 0.5, 2], levels: [0.62, 0.23, 0.14], attack: 0.32, decay: 5.6, brightness: 1050 },
     { id: "guitar", wave: "triangle", partials: [1, 2, 3, 5], levels: [1, 0.3, 0.15, 0.06], attack: 0.004, decay: 3.1, brightness: 3000 },
+    { id: "violin", wave: "sine", partials: [1, 2, 3, 4, 5, 6], levels: [0.55, 0.36, 0.3, 0.22, 0.14, 0.09], attack: 0.085, decay: 4, brightness: 6500, vibrato: 12 },
+    { id: "flute", wave: "sine", partials: [1, 2, 3, 4], levels: [0.9, 0.16, 0.08, 0.025], attack: 0.045, decay: 3.5, brightness: 5800, vibrato: 5 },
+    { id: "erhu", wave: "sine", partials: [1, 2, 3, 4, 5, 6], levels: [0.45, 0.65, 0.4, 0.18, 0.12, 0.065], attack: 0.11, decay: 4.2, brightness: 4200, vibrato: 22 },
+    { id: "guzheng", wave: "sine", partials: [1, 2.002, 3.008, 4.018, 5.032, 6.05], levels: [0.8, 0.5, 0.32, 0.2, 0.12, 0.065], attack: 0.002, decay: 3.6, brightness: 8500, partialDecay: true },
     { id: "solfege" },
   ];
   const LANGUAGES = [
@@ -1109,6 +1113,7 @@
       scoreImportError: "Could not read this MIDI or MusicXML file.",
       scoreNoNotes: "No playable notes were found in this file.",
       instruments: {
+        violin: "Violin", flute: "Flute", erhu: "Erhu", guzheng: "Guzheng",
         piano: "Piano",
         electric: "E.Piano",
         kalimba: "Kalimba",
@@ -1162,6 +1167,7 @@
       scoreImportError: "无法读取这个 MIDI 或 MusicXML 文件。",
       scoreNoNotes: "这个文件里没有可播放的音符。",
       instruments: {
+        violin: "小提琴", flute: "笛子", erhu: "二胡", guzheng: "古筝",
         piano: "原声钢琴",
         electric: "电钢琴",
         kalimba: "卡林巴",
@@ -1215,6 +1221,7 @@
       scoreImportError: "この MIDI または MusicXML ファイルを読み取れません。",
       scoreNoNotes: "このファイルに再生できる音符がありません。",
       instruments: {
+        violin: "バイオリン", flute: "フルート", erhu: "二胡", guzheng: "古筝",
         piano: "ピアノ",
         electric: "E.ピアノ",
         kalimba: "カリンバ",
@@ -1268,6 +1275,7 @@
       scoreImportError: "이 MIDI 또는 MusicXML 파일을 읽을 수 없습니다.",
       scoreNoNotes: "이 파일에 재생할 수 있는 음표가 없습니다.",
       instruments: {
+        violin: "바이올린", flute: "플루트", erhu: "얼후", guzheng: "구정",
         piano: "피아노",
         electric: "E.피아노",
         kalimba: "칼림바",
@@ -1321,6 +1329,7 @@
       scoreImportError: "No se pudo leer este archivo MIDI o MusicXML.",
       scoreNoNotes: "No se encontraron notas reproducibles en este archivo.",
       instruments: {
+        violin: "Violín", flute: "Flauta", erhu: "Erhu", guzheng: "Guzheng",
         piano: "Piano",
         electric: "E.Piano",
         kalimba: "Kalimba",
@@ -2306,6 +2315,31 @@
     });
   }
 
+  function shapeInstrumentPartial(gain, instrument, index, time) {
+    const level = instrument.levels[index] || 0.1;
+    gain.gain.setValueAtTime(level, time);
+    if (instrument.partialDecay) {
+      // Hammer/pluck harmonics fade faster than the resonating fundamental.
+      const tail = instrument.decay / (1 + index * 0.65);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, level * 0.015), time + tail);
+    }
+  }
+
+  function addInstrumentVibrato(oscs, instrument, time) {
+    if (!instrument.vibrato) return;
+    const lfo = audioCtx.createOscillator();
+    const depth = audioCtx.createGain();
+    lfo.frequency.value = instrument.id === "erhu" ? 5.4 : 5.8;
+    depth.gain.setValueAtTime(0, time);
+    depth.gain.linearRampToValueAtTime(instrument.vibrato, time + 0.35);
+    lfo.connect(depth);
+    oscs.forEach((osc) => depth.connect(osc.detune));
+    lfo.start(time);
+    lfo.stop(time + instrument.decay + 0.08);
+    lfo.onended = () => { lfo.disconnect(); depth.disconnect(); };
+    oscs.push(lfo);
+  }
+
   function playNote(midi, source = "lower") {
     ensureAudioForPlayback();
     const voiceKey = source + ":" + midi;
@@ -2350,14 +2384,14 @@
       const partialGain = audioCtx.createGain();
       osc.type = instrument.wave;
       osc.frequency.value = frequency * partial;
-      partialGain.gain.value = instrument.levels[index] || 0.1;
+      shapeInstrumentPartial(partialGain, instrument, index, t);
       osc.connect(partialGain);
       partialGain.connect(master);
       osc.start(t);
       osc.stop(t + instrument.decay + 0.08);
       return osc;
     });
-
+    addInstrumentVibrato(oscs, instrument, t);
     const tid = setTimeout(() => {
       oscMap.delete(voiceKey);
       if (![...pointerMidi.values()].includes(midi)) markActive(midi, false);
@@ -2398,7 +2432,7 @@
       const partialGain = audioCtx.createGain();
       osc.type = instrument.wave;
       osc.frequency.value = frequency * partial;
-      partialGain.gain.value = instrument.levels[index] || 0.1;
+      shapeInstrumentPartial(partialGain, instrument, index, startTime);
       osc.connect(partialGain);
       partialGain.connect(master);
       osc.start(startTime);
@@ -2406,6 +2440,7 @@
       return osc;
     });
 
+    addInstrumentVibrato(oscs, instrument, startTime);
     return oscs;
   }
 
