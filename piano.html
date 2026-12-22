@@ -951,7 +951,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261222-cache-v50";
+  const APP_VERSION = "20261222-cache-v51";
   let manualOctaveOffset = 0;
   let manualKalimba = false;
   let manualArpeggioChord = null;
@@ -2329,14 +2329,18 @@
   }
 
   function fadeKalimbaHighlight(element, clearHighlight) {
+    // Read the target colors, not the first frame of the key's CSS transition.
+    const transition = element.style.transition;
+    element.style.transition = "none";
     const lit = getComputedStyle(element);
     const from = { backgroundColor: lit.backgroundColor, color: lit.color, borderColor: lit.borderColor };
     clearHighlight();
     const unlit = getComputedStyle(element);
     const to = { backgroundColor: unlit.backgroundColor, color: unlit.color, borderColor: unlit.borderColor };
-    const duration = INSTRUMENTS.find((instrument) => instrument.id === "kalimba").decay * 1000;
+    const duration = INSTRUMENTS.find((instrument) => instrument.id === "kalimba").decay * 500;
     const animation = element.animate([from, to], { duration, easing: "cubic-bezier(0.2, 0.65, 0.4, 1)" });
     noteHighlightAnimations.set(element, animation);
+    element.style.transition = transition;
     animation.onfinish = () => {
       if (noteHighlightAnimations.get(element) === animation) noteHighlightAnimations.delete(element);
     };
