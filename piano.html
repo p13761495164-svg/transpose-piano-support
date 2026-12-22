@@ -951,7 +951,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261220-cache-v49";
+  const APP_VERSION = "20261222-cache-v50";
   let manualOctaveOffset = 0;
   let manualKalimba = false;
   let manualArpeggioChord = null;
@@ -2320,6 +2320,28 @@
     return [tone, body, edge];
   }
 
+  const noteHighlightAnimations = new Map();
+
+  function cancelNoteHighlight(element) {
+    const animation = noteHighlightAnimations.get(element);
+    if (animation) animation.cancel();
+    noteHighlightAnimations.delete(element);
+  }
+
+  function fadeKalimbaHighlight(element, clearHighlight) {
+    const lit = getComputedStyle(element);
+    const from = { backgroundColor: lit.backgroundColor, color: lit.color, borderColor: lit.borderColor };
+    clearHighlight();
+    const unlit = getComputedStyle(element);
+    const to = { backgroundColor: unlit.backgroundColor, color: unlit.color, borderColor: unlit.borderColor };
+    const duration = INSTRUMENTS.find((instrument) => instrument.id === "kalimba").decay * 1000;
+    const animation = element.animate([from, to], { duration, easing: "cubic-bezier(0.2, 0.65, 0.4, 1)" });
+    noteHighlightAnimations.set(element, animation);
+    animation.onfinish = () => {
+      if (noteHighlightAnimations.get(element) === animation) noteHighlightAnimations.delete(element);
+    };
+  }
+
   function markActive(midi, isActive, source = "lower") {
     if (isActive) {
       activeNotes.add(midi);
@@ -2328,6 +2350,7 @@
     }
 
     document.querySelectorAll('[data-midi="' + midi + '"]').forEach((keyEl) => {
+      if (isActive) cancelNoteHighlight(keyEl);
       if (isActive) keyEl.dataset.pressSource = source;
       else delete keyEl.dataset.pressSource;
       keyEl.classList.toggle("active", isActive);
@@ -2423,6 +2446,11 @@
 
     oscMap.set(voiceKey, { oscs, tid, master, sustained, startedAt: t, attack: instrument.attack });
     markActive(midi, true, source);
+    if (instrument.id === "kalimba") {
+      document.querySelectorAll('[data-midi="' + midi + '"]').forEach((keyEl) => {
+        fadeKalimbaHighlight(keyEl, () => keyEl.classList.remove("active"));
+      });
+    }
   }
 
   function midiForPitchClass(pitchClass, baseMidi = 48) {
@@ -2714,7 +2742,7 @@
       button.style.setProperty("--side-column", sidePositions[id][1]);
       button.style.gridColumn = String(pad.degree);
       button.style.gridRow = pad.lower ? "2" : [5, 7].includes(pad.degree) ? "1 / 3" : "1";
-      button.setAttribute("aria-pressed", String((manualKalimba ? manualArpeggioChord : manualChordId) === id));
+      button.setAttribute("aria-pressed", String(!manualKalimba && manualChordId === id));
       const degree = document.createElement("strong");
       degree.textContent = pad.label;
       const name = document.createElement("small");
@@ -2726,7 +2754,6 @@
         if (event.button !== 0) return;
         event.preventDefault();
         button.setPointerCapture(event.pointerId);
-        button.setAttribute("aria-pressed", "true");
         playManualChord(id);
       });
       button.addEventListener("click", (event) => {
@@ -2751,7 +2778,10 @@
       const nodes = playScheduledNote(midi, time, duration, true, "kalimba");
       manualChordNodes = manualChordNodes.filter((entry) => entry.end > time);
       manualChordNodes.push({ nodes, end: time + duration + 0.2 });
-      Array.from(chordButtons.children).forEach((button, i) => button.setAttribute("aria-pressed", String(i === id)));
+      const button = chordButtons.children[id];
+      cancelNoteHighlight(button);
+      button.setAttribute("aria-pressed", "true");
+      fadeKalimbaHighlight(button, () => button.setAttribute("aria-pressed", "false"));
       return;
     }
     const changing = manualChordId !== null;
@@ -2768,6 +2798,7 @@
   }
 
   function stopManualChord() {
+    Array.from(chordButtons.children).forEach(cancelNoteHighlight);
     manualArpeggioChord = null;
     manualArpeggioStep = 0;
     clearTimeout(manualChordTimer);
@@ -3518,6 +3549,8 @@
   }
 
   function onBeforeUnload() {
+    noteHighlightAnimations.forEach((animation) => animation.cancel());
+    noteHighlightAnimations.clear();
     oscMap.forEach(stopOscillators);
     oscMap.clear();
     stopMidiPlayback();
