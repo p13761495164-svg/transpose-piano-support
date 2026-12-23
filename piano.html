@@ -951,10 +951,10 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261223-cache-v55"></script>
+<script src="./piano-sampler.js?v=20261223-cache-v56"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261223-cache-v55";
+  const APP_VERSION = "20261223-cache-v56";
   let manualOctaveOffset = 0;
   let manualMode = "pop";
   let manualArpeggioChord = null;
@@ -2815,7 +2815,11 @@
     ensureAudioForPlayback();
     if (accompanimentRunning) stopAccompaniment();
     if (manualMode !== "pop") {
-      if (manualMode === "piano") preparePianoSamples();
+      if (manualMode === "piano") {
+        preparePianoSamples();
+        // Change pedal only for a new chord; the melody voices are owned separately.
+        if (manualArpeggioChord !== id) stopManualChord();
+      }
       if (manualArpeggioChord !== id) manualArpeggioStep = 0;
       manualArpeggioChord = id;
       const pad = CHORD_PADS[id];
@@ -2824,7 +2828,11 @@
       manualArpeggioStep = (manualArpeggioStep + 1) % pattern.length;
       const time = audioCtx.currentTime;
       const duration = INSTRUMENTS.find((instrument) => instrument.id === manualMode).decay;
+      const firstRecordedNote = recordedNotes.length;
       const nodes = playScheduledNote(midi, time, duration, true, manualMode);
+      if (isRecording) {
+        for (let i = firstRecordedNote; i < recordedNotes.length; i++) recordedNotes[i].manualGeneration = manualGeneration;
+      }
       manualChordNodes = manualChordNodes.filter((entry) => entry.end > time);
       manualChordNodes.push({ nodes, end: time + (manualMode === "piano" ? 14 : duration) + 0.2 });
       const button = chordButtons.children[id];
