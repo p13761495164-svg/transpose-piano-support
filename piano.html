@@ -951,7 +951,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = "20261222-cache-v51";
+  const APP_VERSION = "20261223-cache-v52";
   let manualOctaveOffset = 0;
   let manualKalimba = false;
   let manualArpeggioChord = null;
@@ -3362,6 +3362,12 @@
     }
   }
 
+  function progressionChordLabel(token) {
+    if (/^[1-7]$/.test(token)) return CHORD_PADS[Number(token) - 1].label;
+    if (token === "#4") return CHORD_PADS[8].label;
+    return token;
+  }
+
   function startAccompaniment(notes, bpm, mode) {
     stopAccompaniment();
     runningAccompanimentMode = mode;
@@ -3382,7 +3388,7 @@
       const step = document.createElement("span");
       step.className = "progression-step";
       step.setAttribute("role", "listitem");
-      step.textContent = item.token;
+      step.textContent = progressionChordLabel(item.token);
       progression.appendChild(step);
     });
     document.getElementById("key-selector").scrollLeft = 0;
