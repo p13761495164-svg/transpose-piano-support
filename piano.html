@@ -951,10 +951,10 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261223-cache-v56"></script>
+<script src="./piano-sampler.js?v=20261223-cache-v57"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261223-cache-v56";
+  const APP_VERSION = "20261223-cache-v57";
   let manualOctaveOffset = 0;
   let manualMode = "pop";
   let manualArpeggioChord = null;
@@ -1609,13 +1609,15 @@
     if (!isRecording || !Number.isFinite(startTime) || !Number.isFinite(duration)) return;
     const start = Math.max(0, startTime - recordingStartTime);
     const end = Math.max(start + 0.05, startTime + duration - recordingStartTime);
-    recordedNotes.push({
+    const note = {
       midi: Math.max(0, Math.min(127, Math.round(midi))),
       start,
       duration: end - start,
       channel: Math.max(0, Math.min(15, channel)),
       velocity: Math.max(1, Math.min(127, velocity)),
-    });
+    };
+    recordedNotes.push(note);
+    return note;
   }
 
   function variableLengthBytes(value) {
@@ -2226,6 +2228,35 @@
     });
   }
 
+  function releaseMelodyPedal() {
+    if (!audioCtx) return;
+    const time = audioCtx.currentTime;
+    const end = time + 0.04;
+    oscMap.forEach((entry, voiceKey) => {
+      // Keep held keys and near-simultaneous new strikes, regardless of touch event order.
+      if (entry.keyReleasedAt === undefined || !Number.isFinite(entry.startedAt) || time - entry.startedAt < 0.08) return;
+      clearTimeout(entry.tid);
+      if (entry.master) {
+        const gain = entry.master.gain;
+        if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(time);
+        else {
+          const level = gain.value;
+          gain.cancelScheduledValues(time);
+          gain.setValueAtTime(level, time);
+        }
+        gain.linearRampToValueAtTime(0, end);
+      }
+      entry.oscs.forEach((osc) => {
+        try { osc.stop(end); } catch (error) { /* Already ended. */ }
+      });
+      oscMap.delete(voiceKey);
+      if (isRecording && entry.recordedNote && recordedNotes.includes(entry.recordedNote)) {
+        const note = entry.recordedNote;
+        note.duration = Math.max(0.05, Math.min(note.duration, end - recordingStartTime - note.start));
+      }
+    });
+  }
+
   function currentInstrument() {
     return INSTRUMENTS.find((instrument) => instrument.id === selectedInstrument) || INSTRUMENTS[2];
   }
@@ -2418,22 +2449,22 @@
     if (currentInstrument().id === "solfege") {
       speakSolfege(midi);
       const oscs = playSolfegeFallback(midi, audioCtx.currentTime);
-      recordMidiNote(midi, audioCtx.currentTime, currentMidiDuration(), 0, 96);
+      const recordedNote = recordMidiNote(midi, audioCtx.currentTime, currentMidiDuration(), 0, 96);
       const tid = setTimeout(() => {
         oscMap.delete(voiceKey);
         if (![...pointerMidi.values()].includes(midi)) markActive(midi, false);
       }, 720);
-      oscMap.set(voiceKey, { oscs, tid });
+      oscMap.set(voiceKey, { oscs, tid, startedAt: audioCtx.currentTime, recordedNote });
       markActive(midi, true, source);
       return;
     }
 
     const t = audioCtx.currentTime;
-    recordMidiNote(midi, t, currentMidiDuration(), 0, 96);
+    const recordedNote = recordMidiNote(midi, t, currentMidiDuration(), 0, 96);
     if (currentInstrument().id === "piano" && pianoSampler) {
       const voice = pianoSampler.play(midi, t);
       if (voice) {
-        const entry = { oscs: voice.oscs, release: voice.release, tid: null };
+        const entry = { oscs: voice.oscs, release: voice.release, tid: null, startedAt: t, recordedNote };
         entry.tid = setTimeout(() => {
           if (oscMap.get(voiceKey) === entry) oscMap.delete(voiceKey);
           if (![...pointerMidi.values()].includes(midi)) markActive(midi, false);
@@ -2477,7 +2508,7 @@
       if (![...pointerMidi.values()].includes(midi)) markActive(midi, false);
     }, (instrument.decay + 0.2) * 1000);
 
-    oscMap.set(voiceKey, { oscs, tid, master, sustained, startedAt: t, attack: instrument.attack });
+    oscMap.set(voiceKey, { oscs, tid, master, sustained, startedAt: t, attack: instrument.attack, recordedNote });
     markActive(midi, true, source);
     if (instrument.id === "kalimba") {
       document.querySelectorAll('[data-midi="' + midi + '"]').forEach((keyEl) => {
@@ -2557,7 +2588,10 @@
     const stillHeld = [...pointerMidi].some(([id, note]) => note === midi && pointerState.get(id)?.scroll === scroll);
     const voiceKey = (scroll === upperScroll ? "upper" : "lower") + ":" + midi;
     const entry = oscMap.get(voiceKey);
-    if (!stillHeld && entry?.release) entry.release();
+    if (!stillHeld && entry) {
+      entry.keyReleasedAt = audioCtx.currentTime;
+      if (entry.release) entry.release();
+    }
     if (!stillHeld && entry?.sustained && !entry.released) {
       entry.released = true;
       const t = audioCtx.currentTime;
@@ -2817,8 +2851,10 @@
     if (manualMode !== "pop") {
       if (manualMode === "piano") {
         preparePianoSamples();
-        // Change pedal only for a new chord; the melody voices are owned separately.
-        if (manualArpeggioChord !== id) stopManualChord();
+        if (manualArpeggioChord !== id) {
+          stopManualChord();
+          releaseMelodyPedal();
+        }
       }
       if (manualArpeggioChord !== id) manualArpeggioStep = 0;
       manualArpeggioChord = id;
