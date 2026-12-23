@@ -732,10 +732,18 @@
   #app.chord-mode #keyboard-scroll { flex: 1 1 0; min-height: 0; }
   #app.chord-mode #keyboard-inner { min-height: 0; }
   #app.chord-mode .black-key { height: calc((100% - var(--key-top)) / 2); }
-  #chord-buttons { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); flex: 1; width: 50%; align-self: flex-start; gap: 6px; }
-  .chord-pad { min-width: 0; border: 1px solid #b8bec6; border-radius: 6px; background: #fff; color: #111; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
-  .chord-pad strong { font-size: 19px; }
-  .chord-pad small { font-size: 13px; }
+  #chord-buttons { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); flex: 1; width: 50%; align-self: flex-start; gap: 6px; }
+  #piano-pedal { grid-column: 6; grid-row: 1 / 3; min-width: 0; padding: 2px; border: 1px solid #b8bec6; border-radius: 6px; background: #fff; color: #555; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; cursor: pointer; touch-action: manipulation; }
+  #piano-pedal span { font-size: 11px; overflow-wrap: anywhere; max-width: 100%; }
+  #piano-pedal small { font-size: 10px; font-weight: bold; }
+  #piano-pedal[aria-pressed="true"] { background: #245e9c; border-color: #245e9c; color: #fff; }
+  .chord-pad { min-width: 0; padding: 4px 2px; border: 1px solid #b8bec6; border-radius: 6px; background: #fff; color: #111; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .chord-pad strong { font-size: 19px; max-width: 100%; overflow-wrap: anywhere; }
+  .chord-pad small { font-size: 13px; max-width: 100%; overflow-wrap: anywhere; }
+  @media (max-width: 900px) {
+    .chord-pad strong { font-size: 13px; }
+    .chord-pad small { font-size: 11px; }
+  }
   @media (max-width: 600px) {
     #app.chord-mode #chord-panel { padding: 4px; }
     #chord-buttons { gap: 2px; }
@@ -748,6 +756,7 @@
   #app.chord-mode.chords-left #chord-panel { grid-column: 1; grid-row: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 4px; padding-left: max(4px, env(safe-area-inset-left, 0px)); }
   #app.chord-mode.chords-left #keyboard-scroll { grid-column: 2; grid-row: 1; }
   #app.chord-mode.chords-left #chord-buttons { display: contents; }
+  #app.chord-mode.chords-left #piano-pedal { grid-row: 3; grid-column: 1; }
   #app.chord-mode.chords-left .chord-pad { grid-column: var(--side-column) !important; grid-row: var(--side-row) !important; padding: 2px; overflow-wrap: anywhere; }
   #app.chord-mode.chords-left .chord-pad strong { font-size: 13px; }
   #app.chord-mode.chords-left .chord-pad small { font-size: 11px; max-width: 100%; }
@@ -861,7 +870,7 @@
 
   <div id="piano-area">
     <div id="chord-panel">
-      <div id="chord-buttons"></div>
+      <div id="chord-buttons"><button id="piano-pedal" type="button" aria-pressed="true"><span>Pedal</span><small>ON</small></button></div>
       <button id="manual-style-button" type="button" aria-haspopup="dialog">Pop</button>
       <button id="swap-chord-layout" type="button" title="Swap positions" aria-label="Swap positions" aria-pressed="false">⇅</button>
     </div>
@@ -951,10 +960,13 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261223-cache-v57"></script>
+<script src="./piano-sampler.js?v=20261223-cache-v58"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261223-cache-v57";
+  const APP_VERSION = "20261223-cache-v58";
+  let pianoPedalEnabled = true;
+  const pianoPedalButton = document.getElementById("piano-pedal");
+  const manualPianoPointers = new Map();
   let manualOctaveOffset = 0;
   let manualMode = "pop";
   let manualArpeggioChord = null;
@@ -2257,6 +2269,57 @@
     });
   }
 
+  function finishPianoRecording(notes, end) {
+    if (!isRecording) return;
+    notes.forEach((note) => {
+      if (note && recordedNotes.includes(note)) note.duration = Math.max(0.05, Math.min(note.duration, end - recordingStartTime - note.start));
+    });
+  }
+
+  function releaseFallbackPiano(oscs, master, at = audioCtx.currentTime) {
+    if (pianoPedalEnabled) return;
+    const time = Math.max(audioCtx.currentTime, at);
+    const gain = master.gain;
+    if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(time);
+    else {
+      const level = gain.value;
+      gain.cancelScheduledValues(time);
+      gain.setValueAtTime(level, time);
+    }
+    gain.linearRampToValueAtTime(0, time + 0.12);
+    oscs.forEach((osc) => { try { osc.stop(time + 0.13); } catch {} });
+  }
+
+  function updatePianoPedalButton() {
+    const labels = { en: "Pedal", zh: "踏板", ja: "ペダル", ko: "페달", es: "Pedal" };
+    const label = labels[selectedLanguage] || labels.en;
+    const state = pianoPedalEnabled ? "ON" : "OFF";
+    pianoPedalButton.querySelector("span").textContent = label;
+    pianoPedalButton.querySelector("small").textContent = state;
+    pianoPedalButton.title = label + " " + state;
+    pianoPedalButton.setAttribute("aria-label", label);
+    pianoPedalButton.setAttribute("aria-pressed", String(pianoPedalEnabled));
+  }
+
+  function setPianoPedal(enabled) {
+    pianoPedalEnabled = Boolean(enabled);
+    if (pianoSampler) pianoSampler.setPedal(pianoPedalEnabled);
+    if (!pianoPedalEnabled && audioCtx) {
+      const time = audioCtx.currentTime;
+      oscMap.forEach((entry) => {
+        if (entry.instrumentId !== "piano" || entry.keyReleasedAt === undefined) return;
+        if (entry.release) entry.release();
+        finishPianoRecording([entry.recordedNote], time + 0.13);
+      });
+      manualChordNodes.forEach((entry) => {
+        if (entry.instrumentId !== "piano" || !(entry.keyReleasedAt <= time)) return;
+        entry.nodes.forEach((node) => { if (node.release) node.release(); });
+        finishPianoRecording(entry.recordedNotes, time + 0.13);
+      });
+    }
+    updatePianoPedalButton();
+  }
+
   function currentInstrument() {
     return INSTRUMENTS.find((instrument) => instrument.id === selectedInstrument) || INSTRUMENTS[2];
   }
@@ -2464,7 +2527,7 @@
     if (currentInstrument().id === "piano" && pianoSampler) {
       const voice = pianoSampler.play(midi, t);
       if (voice) {
-        const entry = { oscs: voice.oscs, release: voice.release, tid: null, startedAt: t, recordedNote };
+        const entry = { oscs: voice.oscs, release: voice.release, tid: null, startedAt: t, recordedNote, instrumentId: "piano" };
         entry.tid = setTimeout(() => {
           if (oscMap.get(voiceKey) === entry) oscMap.delete(voiceKey);
           if (![...pointerMidi.values()].includes(midi)) markActive(midi, false);
@@ -2508,7 +2571,8 @@
       if (![...pointerMidi.values()].includes(midi)) markActive(midi, false);
     }, (instrument.decay + 0.2) * 1000);
 
-    oscMap.set(voiceKey, { oscs, tid, master, sustained, startedAt: t, attack: instrument.attack, recordedNote });
+    const release = instrument.id === "piano" ? () => releaseFallbackPiano(oscs, master) : null;
+    oscMap.set(voiceKey, { oscs, tid, master, sustained, startedAt: t, attack: instrument.attack, recordedNote, release, instrumentId: instrument.id });
     markActive(midi, true, source);
     if (instrument.id === "kalimba") {
       document.querySelectorAll('[data-midi="' + midi + '"]').forEach((keyEl) => {
@@ -2521,12 +2585,13 @@
     return baseMidi + ((pitchClass - (baseMidi % 12) + 12) % 12);
   }
 
-  function playScheduledNote(midi, startTime, midiDuration = currentMidiDuration(), shouldRecord = true, instrumentId = null) {
+  function playScheduledNote(midi, startTime, midiDuration = currentMidiDuration(), shouldRecord = true, instrumentId = null, holdDuration = midiDuration) {
     ensureAudioForPlayback();
-    if (shouldRecord) recordMidiNote(midi, startTime, midiDuration, 1, 86);
     const selected = instrumentId ? INSTRUMENTS.find((item) => item.id === instrumentId) : currentInstrument();
+    const recordedDuration = selected.id === "piano" && !pianoPedalEnabled ? Math.min(midiDuration, holdDuration + 0.13) : midiDuration;
+    if (shouldRecord) recordMidiNote(midi, startTime, recordedDuration, 1, 86);
     if (selected.id === "piano" && pianoSampler) {
-      const voice = pianoSampler.play(midi, startTime, midiDuration);
+      const voice = pianoSampler.play(midi, startTime, holdDuration);
       if (voice) return voice.oscs;
     }
     if (selected.id === "solfege") {
@@ -2537,8 +2602,8 @@
     const frequency = 440 * Math.pow(2, (midi - 69) / 12);
     const instrument = selected.id === "solfege" ? INSTRUMENTS[2] : selected;
     const sustained = isSustainedInstrument(instrument);
-    const holdDuration = Math.max(instrument.attack, midiDuration);
-    const endTime = startTime + (sustained ? holdDuration + 1.52 : instrument.decay + 0.08);
+    const sustainedDuration = Math.max(instrument.attack, midiDuration);
+    const endTime = startTime + (sustained ? sustainedDuration + 1.52 : instrument.decay + 0.08);
     const master = audioCtx.createGain();
     const filter = audioCtx.createBiquadFilter();
     filter.type = "lowpass";
@@ -2548,7 +2613,7 @@
     filter.connect(outputGain);
     master.gain.setValueAtTime(0.0001, startTime);
     master.gain.linearRampToValueAtTime(0.33, startTime + instrument.attack);
-    if (sustained) master.gain.setValueAtTime(0.33, startTime + holdDuration);
+    if (sustained) master.gain.setValueAtTime(0.33, startTime + sustainedDuration);
     master.gain.exponentialRampToValueAtTime(0.0001, sustained ? endTime - 0.02 : startTime + instrument.decay);
 
     const oscs = instrument.partials.map((partial, index) => {
@@ -2565,6 +2630,11 @@
     });
 
     addInstrumentVibrato(oscs, instrument, startTime, endTime);
+    if (instrument.id === "piano") {
+      const release = (at) => releaseFallbackPiano(oscs, master, at);
+      if (Number.isFinite(holdDuration)) release(startTime + holdDuration);
+      return [{ stop: (at) => oscs.forEach((osc) => { try { osc.stop(at); } catch {} }), release }];
+    }
     return oscs;
   }
 
@@ -2591,6 +2661,7 @@
     if (!stillHeld && entry) {
       entry.keyReleasedAt = audioCtx.currentTime;
       if (entry.release) entry.release();
+      if (entry.instrumentId === "piano" && !pianoPedalEnabled) finishPianoRecording([entry.recordedNote], audioCtx.currentTime + 0.13);
     }
     if (!stillHeld && entry?.sustained && !entry.released) {
       entry.released = true;
@@ -2819,10 +2890,10 @@
       button.type = "button";
       button.className = "chord-pad";
       button.dataset.chord = String(id);
-      const sidePositions = [[1,1], [1,2], [1,3], [2,1], [2,2], [3,1], [3,2], [4,1], [5,1], [4,3], [4,2], [5,2]];
+      const sidePositions = [[1,1], [1,2], [1,3], [2,1], [2,2], [3,2], [3,3], [4,1], [5,1], [4,3], [4,2], [5,2]];
       button.style.setProperty("--side-row", sidePositions[id][0]);
       button.style.setProperty("--side-column", sidePositions[id][1]);
-      button.style.gridColumn = String(pad.degree);
+      button.style.gridColumn = String(pad.degree + (pad.degree >= 6 ? 1 : 0));
       button.style.gridRow = pad.lower ? "2" : [5, 7].includes(pad.degree) ? "1 / 3" : "1";
       button.setAttribute("aria-pressed", String(manualMode === "pop" && manualChordId === id));
       const degree = document.createElement("strong");
@@ -2836,22 +2907,36 @@
         if (event.button !== 0) return;
         event.preventDefault();
         button.setPointerCapture(event.pointerId);
-        playManualChord(id);
+        playManualChord(id, event.pointerId);
+      });
+      ["pointerup", "pointercancel", "lostpointercapture"].forEach((type) => {
+        button.addEventListener(type, (event) => releaseManualPiano(event.pointerId));
       });
       button.addEventListener("click", (event) => {
         if (event.detail === 0) playManualChord(id);
       });
       chordButtons.appendChild(button);
     });
+    chordButtons.appendChild(pianoPedalButton);
+    updatePianoPedalButton();
   }
 
-  function playManualChord(id) {
+  function releaseManualPiano(pointerId) {
+    const entry = manualPianoPointers.get(pointerId);
+    if (!entry) return;
+    manualPianoPointers.delete(pointerId);
+    entry.keyReleasedAt = audioCtx.currentTime;
+    entry.nodes.forEach((node) => { if (node.release) node.release(); });
+    if (!pianoPedalEnabled) finishPianoRecording(entry.recordedNotes, audioCtx.currentTime + 0.13);
+  }
+
+  function playManualChord(id, pointerId = null) {
     ensureAudioForPlayback();
     if (accompanimentRunning) stopAccompaniment();
     if (manualMode !== "pop") {
       if (manualMode === "piano") {
         preparePianoSamples();
-        if (manualArpeggioChord !== id) {
+        if (pianoPedalEnabled && manualArpeggioChord !== id) {
           stopManualChord();
           releaseMelodyPedal();
         }
@@ -2865,12 +2950,18 @@
       const time = audioCtx.currentTime;
       const duration = INSTRUMENTS.find((instrument) => instrument.id === manualMode).decay;
       const firstRecordedNote = recordedNotes.length;
-      const nodes = playScheduledNote(midi, time, duration, true, manualMode);
+      const holdDuration = manualMode === "piano" ? (pointerId === null ? 0.18 : Infinity) : duration;
+      const nodes = playScheduledNote(midi, time, duration, true, manualMode, holdDuration);
       if (isRecording) {
         for (let i = firstRecordedNote; i < recordedNotes.length; i++) recordedNotes[i].manualGeneration = manualGeneration;
       }
       manualChordNodes = manualChordNodes.filter((entry) => entry.end > time);
-      manualChordNodes.push({ nodes, end: time + (manualMode === "piano" ? 14 : duration) + 0.2 });
+      const entry = { nodes, end: time + (manualMode === "piano" ? 14 : duration) + 0.2, instrumentId: manualMode, recordedNotes: recordedNotes.slice(firstRecordedNote) };
+      manualChordNodes.push(entry);
+      if (manualMode === "piano") {
+        if (pointerId !== null) manualPianoPointers.set(pointerId, entry);
+        else entry.keyReleasedAt = time + holdDuration;
+      }
       const button = chordButtons.children[id];
       cancelNoteHighlight(button);
       button.setAttribute("aria-pressed", "true");
@@ -2885,13 +2976,14 @@
     manualChordBus.connect(outputGain);
     manualStep = 0;
     manualNextTime = audioCtx.currentTime + (changing ? 0.05 : 0.005);
-    Array.from(chordButtons.children).forEach((button, i) => button.setAttribute("aria-pressed", String(i === id)));
+    Array.from(chordButtons.querySelectorAll(".chord-pad")).forEach((button, i) => button.setAttribute("aria-pressed", String(i === id)));
     updateAccompanimentControls();
     scheduleManualChord();
   }
 
   function stopManualChord() {
-    Array.from(chordButtons.children).forEach(cancelNoteHighlight);
+    Array.from(chordButtons.querySelectorAll(".chord-pad")).forEach(cancelNoteHighlight);
+    manualPianoPointers.clear();
     manualArpeggioChord = null;
     manualArpeggioStep = 0;
     clearTimeout(manualChordTimer);
@@ -2914,7 +3006,7 @@
     manualChordNodes = [];
     manualChordBus = null;
     manualChordId = null;
-    Array.from(chordButtons.children).forEach((button) => button.setAttribute("aria-pressed", "false"));
+    Array.from(chordButtons.querySelectorAll(".chord-pad")).forEach((button) => button.setAttribute("aria-pressed", "false"));
   }
 
   function scheduleManualChord() {
@@ -3333,7 +3425,7 @@
   function stopAccompaniment() {
     document.getElementById("arrangement-button").hidden = true;
     stopManualChord();
-    Array.from(chordButtons.children).forEach((button) => button.setAttribute("aria-pressed", "false"));
+    Array.from(chordButtons.querySelectorAll(".chord-pad")).forEach((button) => button.setAttribute("aria-pressed", "false"));
     accompanimentRunning = false;
     accompanimentUiTimers.forEach((timer) => clearTimeout(timer));
     accompanimentUiTimers.clear();
@@ -3650,6 +3742,7 @@
     pointerMidi.clear();
     pointerState.clear();
     held.forEach(({ midi, scroll }) => stopNote(midi, scroll));
+    [...manualPianoPointers.keys()].forEach(releaseManualPiano);
   }
 
   function onBeforeUnload() {
@@ -3706,6 +3799,7 @@
     button.title = values[0];
     button.setAttribute("aria-label", button.title);
   }
+  pianoPedalButton.addEventListener("click", () => setPianoPedal(!pianoPedalEnabled));
   document.getElementById("manual-style-button").addEventListener("click", () => {
     document.querySelector('input[name="manual-mode"][value="' + manualMode + '"]').checked = true;
     document.querySelector('input[name="manual-pitch"][value="' + manualOctaveOffset + '"]').checked = true;

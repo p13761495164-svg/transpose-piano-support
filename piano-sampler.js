@@ -16,6 +16,7 @@
       this.context = null;
       this.nodes = [];
       this.warming = null;
+      this.pedalEnabled = true;
     }
 
     connect(context, destination) {
@@ -117,6 +118,11 @@
       return this.warming;
     }
 
+    setPedal(enabled) {
+      this.pedalEnabled = Boolean(enabled);
+      this.voices.forEach((voice) => voice.updatePedal());
+    }
+
     play(midi, when, hold = Infinity) {
       const context = this.context;
       if (!context || context.state === "closed") return null;
@@ -133,15 +139,19 @@
       source.buffer = buffer;
       source.playbackRate.value = rate;
       const gain = context.createGain();
+      const damper = context.createGain();
       gain.gain.setValueAtTime(0, start);
       gain.gain.linearRampToValueAtTime(LEVEL, start + 0.003);
       gain.gain.setValueAtTime(LEVEL, start + Math.max(0.004, duration - 0.8));
       gain.gain.linearRampToValueAtTime(0, start + duration);
       source.connect(gain);
-      gain.connect(this.input);
+      gain.connect(damper);
+      damper.connect(this.input);
       source.start(start);
       source.stop(start + duration + 0.01);
       let ended = false;
+      let stopped = false;
+      let noteOffTime = Infinity;
       let endTime = start + duration;
       const voice = {
         oscs: [],
@@ -149,6 +159,7 @@
         get endTime() { return endTime; },
         stop: (at = context.currentTime) => {
           if (ended) return;
+          stopped = true;
           const time = Math.max(context.currentTime, at);
           // Holding the current envelope avoids a click when stopping a releasing voice.
           if (gain.gain.cancelAndHoldAtTime) gain.gain.cancelAndHoldAtTime(time);
@@ -161,17 +172,36 @@
           endTime = time + 0.015;
           this.voices.delete(voice);
         },
-        release: () => {
-          // Pedal down: key-up (including MIDI note-off) leaves the recorded string
-          // resonance intact. Explicit stop/dispose still silences playback immediately.
+        release: (at = context.currentTime) => {
+          noteOffTime = Math.max(start, at);
+          voice.updatePedal();
+        },
+        updatePedal: () => {
+          if (ended || stopped) return;
+          const now = context.currentTime;
+          if (this.pedalEnabled && noteOffTime <= now) return;
+          const level = damper.gain.value;
+          damper.gain.cancelScheduledValues(now);
+          damper.gain.setValueAtTime(level, now);
+          if (this.pedalEnabled || !Number.isFinite(noteOffTime)) {
+            damper.gain.linearRampToValueAtTime(1, now + 0.005);
+            endTime = start + duration;
+          } else {
+            const releaseTime = Math.max(now, noteOffTime);
+            damper.gain.setValueAtTime(level, releaseTime);
+            damper.gain.linearRampToValueAtTime(0, releaseTime + 0.12);
+            endTime = Math.min(start + duration, releaseTime + 0.13);
+          }
+          source.stop(endTime + 0.01);
         },
       };
       // Existing playback/recording code can stop this voice just like its oscillator voices.
-      voice.oscs.push({ stop: voice.stop });
+      voice.oscs.push({ stop: voice.stop, release: voice.release });
       source.onended = () => {
         ended = true;
         source.disconnect();
         gain.disconnect();
+        damper.disconnect();
         this.voices.delete(voice);
       };
       this.voices.add(voice);
