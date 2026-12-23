@@ -949,9 +949,10 @@
   </form>
 </div>
 
+<script src="./piano-sampler.js?v=20261223-cache-v53"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261223-cache-v52";
+  const APP_VERSION = "20261223-cache-v53";
   let manualOctaveOffset = 0;
   let manualKalimba = false;
   let manualArpeggioChord = null;
@@ -1358,6 +1359,7 @@
   let selectedKey = 0;
   let audioCtx = null;
   let outputGain = null;
+  const pianoSampler = window.PianoSampler ? new window.PianoSampler() : null;
   let volume = 1;
   let selectedInstrument = "kalimba";
   let selectedLanguage = "en";
@@ -1592,6 +1594,7 @@
 
   function currentMidiDuration() {
     const selected = currentInstrument();
+    if (selected.id === "piano") return 3;
     if (selected.id === "solfege") return 0.78;
     const instrument = selected.id === "solfege" ? INSTRUMENTS[2] : selected;
     return Math.max(0.24, instrument.decay || DECAY);
@@ -2147,6 +2150,7 @@
       });
     });
     accompanimentEntries = [];
+    if (pianoSampler) pianoSampler.dispose();
     if (audioCtx && audioCtx.state !== "closed" && audioCtx.close) {
       try {
         audioCtx.close().catch(() => {});
@@ -2169,6 +2173,7 @@
       outputGain = audioCtx.createGain();
       outputGain.gain.value = volume;
       outputGain.connect(audioCtx.destination);
+      if (pianoSampler) pianoSampler.connect(audioCtx, outputGain);
       attachAudioStateHandler();
     }
 
@@ -2414,6 +2419,19 @@
 
     const t = audioCtx.currentTime;
     recordMidiNote(midi, t, currentMidiDuration(), 0, 96);
+    if (currentInstrument().id === "piano" && pianoSampler) {
+      const voice = pianoSampler.play(midi, t);
+      if (voice) {
+        const entry = { oscs: voice.oscs, release: voice.release, tid: null };
+        entry.tid = setTimeout(() => {
+          if (oscMap.get(voiceKey) === entry) oscMap.delete(voiceKey);
+          if (![...pointerMidi.values()].includes(midi)) markActive(midi, false);
+        }, (voice.endTime - t + 0.1) * 1000);
+        oscMap.set(voiceKey, entry);
+        markActive(midi, true, source);
+        return;
+      }
+    }
     const frequency = 440 * Math.pow(2, (midi - 69) / 12);
 
     const selected = currentInstrument();
@@ -2465,6 +2483,10 @@
     ensureAudioForPlayback();
     if (shouldRecord) recordMidiNote(midi, startTime, midiDuration, 1, 86);
     const selected = instrumentId ? INSTRUMENTS.find((item) => item.id === instrumentId) : currentInstrument();
+    if (selected.id === "piano" && pianoSampler) {
+      const voice = pianoSampler.play(midi, startTime, midiDuration);
+      if (voice) return voice.oscs;
+    }
     if (selected.id === "solfege") {
       speakSolfege(midi, startTime);
       return playSolfegeFallback(midi, startTime);
@@ -2524,6 +2546,7 @@
     const stillHeld = [...pointerMidi].some(([id, note]) => note === midi && pointerState.get(id)?.scroll === scroll);
     const voiceKey = (scroll === upperScroll ? "upper" : "lower") + ":" + midi;
     const entry = oscMap.get(voiceKey);
+    if (!stillHeld && entry?.release) entry.release();
     if (!stillHeld && entry?.sustained && !entry.released) {
       entry.released = true;
       const t = audioCtx.currentTime;
@@ -2681,11 +2704,15 @@
     selectedInstrument = instrumentId;
     const instrument = currentInstrument();
     saveInstrument(instrument.id);
+    if (instrument.id === "piano" && pianoSampler) {
+      initAudio();
+      void pianoSampler.warm();
+    }
     const label = instrumentLabel(instrument.id);
     toneButton.textContent = text("tone");
     toneButton.title = label;
     toneButton.setAttribute("aria-label", text("currentTone") + label);
-    Array.from(tonePopover.children).forEach((button) => {
+    tonePopover.querySelectorAll(".tone-option").forEach((button) => {
       button.classList.toggle("active", button.dataset.instrument === instrument.id);
     });
     menuToneSelect.value = instrument.id;
@@ -2706,6 +2733,15 @@
       option.value = instrument.id;
       option.textContent = instrumentLabel(instrument.id);
       menuToneSelect.appendChild(option);
+    });
+    [tonePopover, toolsPopover].forEach((container) => {
+      const credits = document.createElement("a");
+      credits.href = "./assets/piano/NOTICE.txt";
+      credits.target = "_blank";
+      credits.rel = "noopener";
+      credits.className = "audio-credits";
+      credits.style.cssText = "grid-column:1/-1;display:block;font-size:11px;color:#666;padding:8px 4px;text-align:center";
+      container.appendChild(credits);
     });
   }
 
@@ -2864,7 +2900,9 @@
   }
 
   function refreshToneLabels() {
-    Array.from(tonePopover.children).forEach((button) => {
+    const credits = { en: "Piano sample credits", zh: "钢琴采样授权", ja: "ピアノ音源クレジット", ko: "피아노 음원 크레딧", es: "Créditos del piano" };
+    document.querySelectorAll(".audio-credits").forEach((link) => { link.textContent = credits[selectedLanguage] || credits.en; });
+    tonePopover.querySelectorAll(".tone-option").forEach((button) => {
       button.textContent = instrumentLabel(button.dataset.instrument);
     });
     Array.from(menuToneSelect.options).forEach((option) => {

@@ -1,8 +1,10 @@
-const CACHE_NAME = "transpose-piano-pwa-v52";
+const CACHE_NAME = "transpose-piano-pwa-v53";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./piano.html",
+  "./piano-sampler.js?v=20261223-cache-v53",
+  "./assets/piano/NOTICE.txt",
   "./manifest.webmanifest",
   "./assets/app-icon.png",
   "./assets/icon-192.png",
@@ -31,6 +33,18 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   const isSameOrigin = url.origin === self.location.origin;
+  // Immutable recordings are cached on first use; replay must also work offline.
+  if (isSameOrigin && url.pathname.includes("/assets/piano/")) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response.ok) await cache.put(request, response.clone());
+      return response;
+    })());
+    return;
+  }
   const isHtmlShell = isSameOrigin && (
     request.mode === "navigate" ||
     url.pathname.endsWith("/") ||
@@ -52,7 +66,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (isSameOrigin && (url.searchParams.has("v") || url.pathname.endsWith("/service-worker.js"))) {
-    event.respondWith(fetch(request, { cache: "no-store" }));
+    event.respondWith(fetch(request, { cache: "no-store" }).catch(() => caches.match(request)));
     return;
   }
 

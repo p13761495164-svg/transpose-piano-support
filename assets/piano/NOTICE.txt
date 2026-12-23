@@ -1,0 +1,18 @@
+PIANO AUDIO CREDITS
+
+Salamander Grand Piano (Yamaha C5 recordings)
+Author: Alexander Holm
+License: Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+https://creativecommons.org/licenses/by/3.0/
+
+MP3 sample source, distributed by the Tone.js project:
+https://github.com/Tonejs/audio/tree/master/salamander
+https://tonejs.github.io/audio/salamander/
+
+The 30 MP3 recordings are distributed unchanged. Transpose Piano performs
+pitch transposition, tail trimming, equalization, dynamics processing and
+short stereo reflections during playback. The author does not endorse this app.
+The original sample-set README is included as SOURCE-README.txt.
+
+The reference video supplied for tonal comparison is not redistributed
+and none of its audio is included in this app.
