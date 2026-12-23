@@ -878,6 +878,7 @@
     <fieldset><legend id="manual-mode-label">模式</legend>
       <label><input type="radio" name="manual-mode" value="pop"><span id="manual-pop-label">流行伴奏</span></label>
       <label><input type="radio" name="manual-mode" value="kalimba"><span id="manual-kalimba-label">卡林巴</span></label>
+      <label><input type="radio" name="manual-mode" value="piano"><span id="manual-piano-label">钢琴</span></label>
     </fieldset>
     <fieldset><legend id="manual-pitch-label">音高</legend>
       <label><input type="radio" name="manual-pitch" value="0"><span id="manual-high-label">高音伴奏（当前音高）</span></label>
@@ -932,6 +933,7 @@
         <select id="accompaniment-mode" class="toggle-button" aria-label="伴奏模式">
           <option value="kalimba">卡林巴伴奏</option>
           <option value="pop">流行</option>
+          <option value="piano">钢琴伴奏</option>
         </select>
       </label>
       <label class="pattern-row">
@@ -949,16 +951,17 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261223-cache-v54"></script>
+<script src="./piano-sampler.js?v=20261223-cache-v55"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261223-cache-v54";
+  const APP_VERSION = "20261223-cache-v55";
   let manualOctaveOffset = 0;
-  let manualKalimba = false;
+  let manualMode = "pop";
   let manualArpeggioChord = null;
   let manualArpeggioStep = 0;
   let arrangementStyle = 0;
   let kalimbaStyle = 0;
+  let pianoStyle = 1;
   let runningAccompanimentMode = "kalimba";
   const MAJOR_SCALE_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
   const KEY_LABELS = ["C", "C#/D♭", "D", "D#/E♭", "E", "F", "F#/G♭", "G", "G#/A♭", "A", "A#/B♭", "B"];
@@ -1516,7 +1519,7 @@
   function restoreManualSettings() {
     try {
       const settings = JSON.parse(localStorage.getItem("tp-manual-accompaniment") || "{}");
-      manualKalimba = settings.mode === "kalimba";
+      manualMode = ["pop", "kalimba", "piano"].includes(settings.mode) ? settings.mode : "pop";
       manualOctaveOffset = settings.octave === -12 ? -12 : 0;
     } catch {}
   }
@@ -1524,7 +1527,7 @@
   function saveManualSettings() {
     try {
       localStorage.setItem("tp-manual-accompaniment", JSON.stringify({
-        mode: manualKalimba ? "kalimba" : "pop",
+        mode: manualMode,
         octave: manualOctaveOffset,
       }));
     } catch {}
@@ -1539,7 +1542,7 @@
   }
 
   function savedMode(settings) {
-    return settings.mode === "pop" ? "pop" : "kalimba";
+    return ["pop", "piano"].includes(settings.mode) ? settings.mode : "kalimba";
   }
 
   function readSavedAccompanimentSettings() {
@@ -1556,6 +1559,7 @@
       const settings = JSON.parse(rawSettings);
       arrangementStyle = [0, 1, 2].includes(settings.arrangementStyle) ? settings.arrangementStyle : 0;
       kalimbaStyle = [0, 1, 2].includes(settings.kalimbaStyle) ? settings.kalimbaStyle : (settings.mode === "broken" || settings.broken ? 1 : 0);
+      pianoStyle = [0, 1, 2].includes(settings.pianoStyle) ? settings.pianoStyle : 1;
       const bpm = Number(settings.bpm);
       return {
         notes: typeof settings.notes === "string" ? settings.notes : defaults.notes,
@@ -1575,6 +1579,7 @@
         bpm: Number(tempoSlider.value) || 70,
         mode: accompanimentMode.value,
         kalimbaStyle,
+        pianoStyle,
         arrangementStyle,
         loop: loopToggle.checked,
       }));
@@ -2225,6 +2230,12 @@
     return INSTRUMENTS.find((instrument) => instrument.id === selectedInstrument) || INSTRUMENTS[2];
   }
 
+  function preparePianoSamples() {
+    if (!pianoSampler) return;
+    initAudio();
+    void pianoSampler.warm();
+  }
+
   function solfegeForMidi(midi) {
     const pitchClass = midi % 12;
     const scale = scalePitchClasses();
@@ -2704,10 +2715,7 @@
     selectedInstrument = instrumentId;
     const instrument = currentInstrument();
     saveInstrument(instrument.id);
-    if (instrument.id === "piano" && pianoSampler) {
-      initAudio();
-      void pianoSampler.warm();
-    }
+    if (instrument.id === "piano") preparePianoSamples();
     const label = instrumentLabel(instrument.id);
     toneButton.textContent = text("tone");
     toneButton.title = label;
@@ -2782,7 +2790,7 @@
       button.style.setProperty("--side-column", sidePositions[id][1]);
       button.style.gridColumn = String(pad.degree);
       button.style.gridRow = pad.lower ? "2" : [5, 7].includes(pad.degree) ? "1 / 3" : "1";
-      button.setAttribute("aria-pressed", String(!manualKalimba && manualChordId === id));
+      button.setAttribute("aria-pressed", String(manualMode === "pop" && manualChordId === id));
       const degree = document.createElement("strong");
       degree.textContent = pad.label;
       const name = document.createElement("small");
@@ -2806,7 +2814,8 @@
   function playManualChord(id) {
     ensureAudioForPlayback();
     if (accompanimentRunning) stopAccompaniment();
-    if (manualKalimba) {
+    if (manualMode !== "pop") {
+      if (manualMode === "piano") preparePianoSamples();
       if (manualArpeggioChord !== id) manualArpeggioStep = 0;
       manualArpeggioChord = id;
       const pad = CHORD_PADS[id];
@@ -2814,10 +2823,10 @@
       const midi = pattern[manualArpeggioStep] + manualOctaveOffset;
       manualArpeggioStep = (manualArpeggioStep + 1) % pattern.length;
       const time = audioCtx.currentTime;
-      const duration = INSTRUMENTS.find((instrument) => instrument.id === "kalimba").decay;
-      const nodes = playScheduledNote(midi, time, duration, true, "kalimba");
+      const duration = INSTRUMENTS.find((instrument) => instrument.id === manualMode).decay;
+      const nodes = playScheduledNote(midi, time, duration, true, manualMode);
       manualChordNodes = manualChordNodes.filter((entry) => entry.end > time);
-      manualChordNodes.push({ nodes, end: time + duration + 0.2 });
+      manualChordNodes.push({ nodes, end: time + (manualMode === "piano" ? 14 : duration) + 0.2 });
       const button = chordButtons.children[id];
       cancelNoteHighlight(button);
       button.setAttribute("aria-pressed", "true");
@@ -2960,7 +2969,7 @@
     noteText.setAttribute("aria-label", text("noteInput"));
     tempoLabel.textContent = text("tempo");
     tempoSlider.setAttribute("aria-label", text("bpm"));
-    const modeLabels = { en: ["Kalimba", "Pop"], zh: ["卡林巴伴奏", "流行"], ja: ["カリンバ伴奏", "ポップ"], ko: ["칼림바 반주", "팝"], es: ["Kalimba", "Pop"] };
+    const modeLabels = { en: ["Kalimba", "Pop", "Piano"], zh: ["卡林巴伴奏", "流行", "钢琴伴奏"], ja: ["カリンバ伴奏", "ポップ", "ピアノ伴奏"], ko: ["칼림바 반주", "팝", "피아노 반주"], es: ["Kalimba", "Pop", "Piano"] };
     Array.from(accompanimentMode.options).forEach((option, i) => option.textContent = (modeLabels[selectedLanguage] || modeLabels.en)[i]);
     accompanimentMode.setAttribute("aria-label", text("accompaniment"));
     loopLabel.textContent = text("loop");
@@ -3107,8 +3116,8 @@
     accompanimentUiTimers.add(timer);
   }
 
-  function playAccompanimentNote(midi, time, duration, voice, level = 0.1) {
-    const oscs = voice ? playBandTone(midi, time, duration, voice, level) : playScheduledNote(midi, time, duration, true, "kalimba");
+  function playAccompanimentNote(midi, time, duration, voice, level = 0.1, instrumentId = "kalimba") {
+    const oscs = voice ? playBandTone(midi, time, duration, voice, level) : playScheduledNote(midi, time, duration, true, instrumentId);
     if (keyboardMode !== 1) return oscs;
     let key;
     scheduleAccompanimentUI(time, () => {
@@ -3369,16 +3378,18 @@
       const entry = { oscs: [] };
       entries.push(entry);
       scheduleAccompanimentUI(startTime - 0.08, () => {
-        if (kalimbaStyle === 2) {
+        const style = mode === "piano" ? pianoStyle : kalimbaStyle;
+        const playPatternNote = (midi, time, duration) => playAccompanimentNote(midi, time, duration, null, 0.1, mode === "piano" ? "piano" : "kalimba");
+        if (style === 2) {
           denseKalimbaPattern(item.note).slice(0, beats * 4).forEach((midi, step) => {
-            entry.oscs.push(...playAccompanimentNote(midi, startTime + step * beatSeconds / 4,
+            entry.oscs.push(...playPatternNote(midi, startTime + step * beatSeconds / 4,
               step === 4 ? Math.max(beatSeconds / 4, (beats - 1) * beatSeconds) : beatSeconds / 4));
           });
-        } else if (kalimbaStyle === 1) {
+        } else if (style === 1) {
           brokenPattern(item, notes[index + 1]).forEach((note) => {
-            entry.oscs.push(...playAccompanimentNote(note.midi, startTime + note.step * beatSeconds * beats / 4, beatSeconds * beats / 4));
+            entry.oscs.push(...playPatternNote(note.midi, startTime + note.step * beatSeconds * beats / 4, beatSeconds * beats / 4));
           });
-        } else entry.oscs.push(...playAccompanimentNote(item.note.midi, startTime, beatSeconds * beats));
+        } else entry.oscs.push(...playPatternNote(item.note.midi, startTime, beatSeconds * beats));
         if (entry.restCutoff !== undefined) entry.oscs.forEach((osc) => {
           try { osc.stop(entry.restCutoff); } catch {}
         });
@@ -3387,7 +3398,7 @@
 
     const cycleEnd = melodyStart + elapsedBeats * beatSeconds;
     accompanimentEntries = accompanimentEntries.filter((entry) => entry.end > audioCtx.currentTime);
-    accompanimentEntries.push(...entries.map((entry) => ({ ...entry, end: cycleEnd + 10 })));
+    accompanimentEntries.push(...entries.map((entry) => ({ ...entry, end: cycleEnd + (mode === "piano" ? 14 : 10) })));
 
     if (loopToggle.checked) {
       const delayMs = Math.max(0, (cycleEnd - audioCtx.currentTime - 0.2) * 1000);
@@ -3412,6 +3423,7 @@
     document.getElementById("arrangement-button").hidden = false;
     updateArrangementButton();
     ensureAudioForPlayback();
+    if (mode === "piano") preparePianoSamples();
 
     accompanimentRunning = true;
     for (let beat = 4; beat > 0; beat -= 1) {
@@ -3633,10 +3645,11 @@
   }
 
   function updateManualStyleButton() {
-    const labels = { zh: ["流行", "卡林巴"], en: ["Pop", "Kalimba"], ja: ["ポップ", "カリンバ"], ko: ["팝", "칼림바"], es: ["Pop", "Kalimba"] };
+    const labels = { zh: ["流行", "卡林巴", "钢琴"], en: ["Pop", "Kalimba", "Piano"], ja: ["ポップ", "カリンバ", "ピアノ"], ko: ["팝", "칼림바", "피아노"], es: ["Pop", "Kalimba", "Piano"] };
     const names = labels[selectedLanguage] || labels.en;
     const button = document.getElementById("manual-style-button");
-    button.textContent = names[Number(manualKalimba)];
+    button.textContent = names[["pop", "kalimba", "piano"].indexOf(manualMode)];
+    document.getElementById("manual-piano-label").textContent = names[2];
     const strings = {
       zh: ["伴奏设置", "模式", "流行伴奏", "卡林巴", "音高", "高音伴奏（当前音高）", "低一个八度", "取消", "确定"],
       en: ["Accompaniment", "Style", "Pop", "Kalimba", "Register", "High (original)", "One octave lower", "Cancel", "Apply"],
@@ -3650,35 +3663,37 @@
     button.setAttribute("aria-label", button.title);
   }
   document.getElementById("manual-style-button").addEventListener("click", () => {
-    document.querySelector('input[name="manual-mode"][value="' + (manualKalimba ? "kalimba" : "pop") + '"]').checked = true;
+    document.querySelector('input[name="manual-mode"][value="' + manualMode + '"]').checked = true;
     document.querySelector('input[name="manual-pitch"][value="' + manualOctaveOffset + '"]').checked = true;
     document.getElementById("manual-settings").showModal();
   });
   document.getElementById("manual-settings-cancel").addEventListener("click", () => document.getElementById("manual-settings").close());
   document.getElementById("manual-settings-form").addEventListener("submit", (event) => {
     event.preventDefault();
-    const kalimba = document.querySelector('input[name="manual-mode"]:checked').value === "kalimba";
+    const mode = document.querySelector('input[name="manual-mode"]:checked').value;
     const offset = Number(document.querySelector('input[name="manual-pitch"]:checked').value);
-    if (kalimba !== manualKalimba || offset !== manualOctaveOffset) {
+    if (mode !== manualMode || offset !== manualOctaveOffset) {
       stopAccompaniment();
-      manualKalimba = kalimba;
+      manualMode = mode;
       manualOctaveOffset = offset;
       updateManualStyleButton();
     }
     saveManualSettings();
+    if (manualMode === "piano") preparePianoSamples();
     document.getElementById("manual-settings").close();
   });
   function updateArrangementButton() {
     const labels = runningAccompanimentMode === "pop"
       ? { zh: ["前奏", "主歌", "副歌"], ja: ["イントロ", "Aメロ", "サビ"], en: ["Intro", "Verse", "Chorus"], ko: ["전주", "벌스", "후렴"], es: ["Intro", "Verso", "Coro"] }
       : { zh: ["单音", "分解", "高密度分解"], ja: ["単音", "分解", "高速分解"], en: ["Single", "Arpeggio", "Dense arp."], ko: ["단음", "분산", "고밀도 분산"], es: ["Nota", "Arpegio", "Arp. denso"] };
-    const style = runningAccompanimentMode === "pop" ? arrangementStyle : kalimbaStyle;
+    const style = runningAccompanimentMode === "pop" ? arrangementStyle : runningAccompanimentMode === "piano" ? pianoStyle : kalimbaStyle;
     const button = document.getElementById("arrangement-button");
     button.textContent = (labels[selectedLanguage] || labels.en)[style];
     button.title = button.textContent + " → " + (labels[selectedLanguage] || labels.en)[(style + 1) % 3];
   }
   document.getElementById("arrangement-button").addEventListener("click", () => {
     if (runningAccompanimentMode === "pop") arrangementStyle = (arrangementStyle + 1) % 3;
+    else if (runningAccompanimentMode === "piano") pianoStyle = (pianoStyle + 1) % 3;
     else kalimbaStyle = (kalimbaStyle + 1) % 3;
     saveAccompanimentSettings();
     updateArrangementButton();
@@ -3752,7 +3767,10 @@
     tempoValue.textContent = tempoSlider.value + " BPM";
     saveAccompanimentSettings();
   });
-  accompanimentMode.addEventListener("change", saveAccompanimentSettings);
+  accompanimentMode.addEventListener("change", () => {
+    saveAccompanimentSettings();
+    if (accompanimentMode.value === "piano") preparePianoSamples();
+  });
   loopToggle.addEventListener("change", saveAccompanimentSettings);
   noteText.addEventListener("input", (event) => {
     formatNoteInput(event);
@@ -3906,6 +3924,7 @@
   applyAccompanimentSettings();
   applyLanguage();
   setInstrument(selectedInstrument);
+  if (manualMode === "piano" || accompanimentMode.value === "piano") preparePianoSamples();
   setKey(readSavedKey());
 })();
 </script>
