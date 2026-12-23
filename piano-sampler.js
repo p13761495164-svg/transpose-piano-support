@@ -87,7 +87,7 @@
           if (!response.ok) throw new Error("Piano sample HTTP " + response.status);
           const decoded = await context.decodeAudioData(await response.arrayBuffer());
           // The source files have very long tails. Keep natural attacks and cap mobile RAM.
-          const seconds = root < 48 ? 10 : root < 84 ? 8 : 5;
+          const seconds = root < 48 ? 14 : root < 84 ? 12 : 8;
           const length = Math.min(decoded.length, Math.floor(decoded.sampleRate * seconds));
           const buffer = context.createBuffer(decoded.numberOfChannels, length, decoded.sampleRate);
           for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
@@ -128,21 +128,20 @@
       const start = Math.max(context.currentTime, when);
       const buffer = this.buffers.get(chosen);
       const rate = Math.pow(2, (midi - chosen) / 12);
-      const duration = Math.min(buffer.duration / rate, midi < 48 ? 9.5 : midi < 84 ? 7.5 : 4.8);
+      const duration = Math.min(buffer.duration / rate, midi < 48 ? 13.5 : midi < 84 ? 11.5 : 7.5);
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.playbackRate.value = rate;
       const gain = context.createGain();
       gain.gain.setValueAtTime(0, start);
       gain.gain.linearRampToValueAtTime(LEVEL, start + 0.003);
-      gain.gain.setValueAtTime(LEVEL, start + Math.max(0.004, duration - 0.3));
+      gain.gain.setValueAtTime(LEVEL, start + Math.max(0.004, duration - 0.8));
       gain.gain.linearRampToValueAtTime(0, start + duration);
       source.connect(gain);
       gain.connect(this.input);
       source.start(start);
       source.stop(start + duration + 0.01);
       let ended = false;
-      let released = false;
       let endTime = start + duration;
       const voice = {
         oscs: [],
@@ -162,18 +161,9 @@
           endTime = time + 0.015;
           this.voices.delete(voice);
         },
-        release: (at = context.currentTime) => {
-          if (ended || released) return;
-          const time = Math.max(start + 0.12, at);
-          // A light pedal-like release bridges legato taps, but never loops the recording.
-          const release = Math.min(midi < 60 ? 1.35 : 1.7, start + duration - time);
-          if (release <= 0.3) return;
-          released = true;
-          gain.gain.cancelScheduledValues(time);
-          gain.gain.setValueAtTime(LEVEL, time);
-          gain.gain.exponentialRampToValueAtTime(0.0001, time + release);
-          source.stop(time + release + 0.02);
-          endTime = time + release + 0.02;
+        release: () => {
+          // Pedal down: key-up (including MIDI note-off) leaves the recorded string
+          // resonance intact. Explicit stop/dispose still silences playback immediately.
         },
       };
       // Existing playback/recording code can stop this voice just like its oscillator voices.
@@ -189,7 +179,7 @@
       // Imported MIDI queues future notes up front; never steal those as if already sounding.
       if (start <= context.currentTime + 0.02) {
         const sounding = [...this.voices].filter((item) => item.startTime <= context.currentTime + 0.02 && item.endTime > context.currentTime);
-        if (sounding.length > 48) sounding[0].stop();
+        if (sounding.length > 64) sounding[0].stop();
       }
       return voice;
     }
