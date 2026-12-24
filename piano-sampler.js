@@ -3,7 +3,7 @@
 (() => {
   const ROOTS = Array.from({ length: 30 }, (_, index) => 21 + index * 3);
   const NAMES = ["C", "Cs", "D", "Ds", "E", "F", "Fs", "G", "Gs", "A", "As", "B"];
-  const LEVEL = 1.2;
+  const LEVEL = 1.7;
   const sampleUrl = (midi) => "./assets/piano/" + NAMES[midi % 12] + (Math.floor(midi / 12) - 1) + ".mp3";
   const nearestRoot = (midi) => Math.max(21, Math.min(108, 21 + 3 * Math.round((midi - 21) / 3)));
 
