@@ -1,0 +1,10 @@
+Guzheng isolated-note samples
+
+Source: recording supplied by the project owner on 2026-12-25.
+The owner approved the sample-based local preview before integration.
+
+Processing: individual-note extraction, level matching and short boundary fades.
+The original pluck attacks and natural decays are retained. No additional music
+has been reconstructed. Keyboard playback uses nearby notes with pitch shifting.
+
+Recorded roots: D4, E4, F#4, A4, B4, D5, E5, F#5, A5.

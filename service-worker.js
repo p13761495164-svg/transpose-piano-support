@@ -1,10 +1,11 @@
-const CACHE_NAME = "transpose-piano-pwa-v62";
+const CACHE_NAME = "transpose-piano-pwa-v63";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./piano.html",
-  "./piano-sampler.js?v=20261225-cache-v62",
-  "./guzheng-synth.js?v=20261225-cache-v62",
+  "./piano-sampler.js?v=20261225-cache-v63",
+  "./guzheng-synth.js?v=20261225-cache-v63",
+  ...[62, 64, 66, 69, 71, 74, 76, 78, 81].map(midi => "./assets/guzheng/v1/" + midi + ".wav"),
   "./assets/piano/NOTICE.txt",
   "./manifest.webmanifest",
   "./assets/app-icon.png",
@@ -35,7 +36,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   const isSameOrigin = url.origin === self.location.origin;
   // Immutable recordings are cached on first use; replay must also work offline.
-  if (isSameOrigin && url.pathname.includes("/assets/piano/")) {
+  if (isSameOrigin && (url.pathname.includes("/assets/piano/") || url.pathname.includes("/assets/guzheng/"))) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       const cached = await cache.match(request);

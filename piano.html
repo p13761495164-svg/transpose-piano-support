@@ -960,11 +960,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261225-cache-v62"></script>
-<script src="./guzheng-synth.js?v=20261225-cache-v62"></script>
+<script src="./piano-sampler.js?v=20261225-cache-v63"></script>
+<script src="./guzheng-synth.js?v=20261225-cache-v63"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261225-cache-v62";
+  const APP_VERSION = "20261225-cache-v63";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -2196,7 +2196,10 @@
       outputGain.gain.value = volume;
       outputGain.connect(audioCtx.destination);
       if (pianoSampler) pianoSampler.connect(audioCtx, outputGain);
-      if (guzhengSynth) guzhengSynth.connect(audioCtx, outputGain);
+      if (guzhengSynth) {
+        guzhengSynth.connect(audioCtx, outputGain);
+        if (selectedInstrument === "guzheng") void guzhengSynth.warm();
+      }
       attachAudioStateHandler();
     }
 
@@ -2332,6 +2335,12 @@
     if (!pianoSampler) return;
     initAudio();
     void pianoSampler.warm();
+  }
+
+  function prepareGuzhengSamples() {
+    if (!guzhengSynth) return;
+    initAudio();
+    void guzhengSynth.warm();
   }
 
   function solfegeForMidi(midi) {
@@ -2863,6 +2872,7 @@
     const instrument = currentInstrument();
     saveInstrument(instrument.id);
     if (instrument.id === "piano") preparePianoSamples();
+    if (instrument.id === "guzheng") prepareGuzhengSamples();
     const label = instrumentLabel(instrument.id);
     toneButton.textContent = text("tone");
     toneButton.title = label;
