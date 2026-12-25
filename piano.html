@@ -66,7 +66,7 @@
     scrollbar-width: none;
     background: #fff;
   }
-  #arrangement-button { flex: 0 0 auto; align-self: center; margin-left: max(6px, env(safe-area-inset-left, 0px)); padding: 6px 8px; min-height: 32px; max-width: 90px; border: 1px solid #b8bec6; border-radius: 5px; background: #f3f4f6; color: #111; font: inherit; font-size: 12px; cursor: pointer; }
+  #arrangement-button { flex: 0 0 auto; align-self: center; margin-left: max(6px, env(safe-area-inset-left, 0px)); padding: 6px 3px; min-height: 32px; width: 106px; max-width: 25vw; border: 1px solid #b8bec6; border-radius: 5px; background: #f3f4f6; color: #111; font: inherit; font-size: 12px; cursor: pointer; }
 
   #key-selector::-webkit-scrollbar,
   #keyboard-scroll::-webkit-scrollbar {
@@ -772,13 +772,17 @@
   }
   #language-button { position: relative; }
   #manual-style-button { display: none; }
+  #app.chord-mode:not(.chords-left) #manual-style-button { display: block; position: absolute; left: calc(50% + 18px); top: 58px; width: 86px; min-height: 36px; padding: 4px; border: 1px solid #b8bec6; border-radius: 6px; background: #eef2f6; color: #111; font: inherit; font-size: 12px; cursor: pointer; }
+  #app.chord-mode.chords-left #manual-style-button { display: block; grid-row: 2; grid-column: 1; min-width: 0; padding: 3px; border: 1px solid #b8bec6; border-radius: 6px; background: #eef2f6; color: #111; font: inherit; font-size: 11px; overflow-wrap: anywhere; cursor: pointer; }
+  #app.chord-mode.chords-left .chord-pad[data-chord="3"] { grid-column: 2 !important; }
+  #app.chord-mode.chords-left .chord-pad[data-chord="4"] { grid-column: 3 !important; }
   #manual-settings { width: min(340px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); overflow: auto; box-sizing: border-box; padding: 18px; border: 1px solid #ccc; border-radius: 8px; color: #111; background: white; }
   #manual-settings::backdrop { background: #0006; }
   #manual-settings { margin: auto; inset: 0; }
   #manual-settings h2 { font-size: 18px; margin: 0 0 12px; }
   #manual-settings fieldset { border: 0; padding: 0; margin: 0 0 14px; }
   #manual-settings legend { font-size: 13px; color: #666; margin-bottom: 6px; }
-  #manual-settings label { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; cursor: pointer; }
+  #manual-settings select { width: 100%; min-width: 0; min-height: 40px; padding: 8px; border: 1px solid #b8bec6; border-radius: 5px; background: #fff; color: #111; font: inherit; font-size: 14px; }
   #manual-settings .actions { display: flex; justify-content: flex-end; gap: 8px; }
   #manual-settings .actions button { padding: 8px 16px; border: 1px solid #ccc; border-radius: 5px; background: white; color: #111; }
   #manual-settings .actions button[type="submit"] { background: #111; color: white; }
@@ -821,7 +825,7 @@
 <body>
 <div id="app">
   <div id="topbar">
-    <button id="arrangement-button" type="button" hidden>Intro</button>
+    <select id="arrangement-button" aria-label="伴奏风格" hidden></select>
     <div id="key-selector">
       <div id="key-selector-inner"></div>
       <div id="progression" role="list" aria-label="Accompaniment progression"></div>
@@ -885,13 +889,18 @@
   <form id="manual-settings-form">
     <h2 id="manual-settings-title">伴奏设置</h2>
     <fieldset><legend id="manual-mode-label">模式</legend>
-      <label><input type="radio" name="manual-mode" value="pop"><span id="manual-pop-label">流行伴奏</span></label>
-      <label><input type="radio" name="manual-mode" value="kalimba"><span id="manual-kalimba-label">卡林巴</span></label>
-      <label><input type="radio" name="manual-mode" value="piano"><span id="manual-piano-label">钢琴</span></label>
+      <select id="manual-mode" name="manual-mode" aria-labelledby="manual-mode-label">
+        <option id="manual-pop-label" value="pop">流行伴奏</option>
+        <option id="manual-kalimba-label" value="kalimba">卡林巴</option>
+        <option id="manual-piano-label" value="piano">钢琴</option>
+        <option id="manual-guzheng-label" value="guzheng">古筝</option>
+      </select>
     </fieldset>
     <fieldset><legend id="manual-pitch-label">音高</legend>
-      <label><input type="radio" name="manual-pitch" value="0"><span id="manual-high-label">高音伴奏（当前音高）</span></label>
-      <label><input type="radio" name="manual-pitch" value="-12"><span id="manual-low-label">低一个八度</span></label>
+      <select id="manual-pitch" name="manual-pitch" aria-labelledby="manual-pitch-label">
+        <option id="manual-high-label" value="0">高音伴奏（当前音高）</option>
+        <option id="manual-low-label" value="-12">低一个八度</option>
+      </select>
     </fieldset>
     <div class="actions"><button type="button" id="manual-settings-cancel">取消</button><button type="submit" id="manual-settings-save">确定</button></div>
   </form>
@@ -943,6 +952,7 @@
           <option value="kalimba">卡林巴伴奏</option>
           <option value="pop">流行</option>
           <option value="piano">钢琴伴奏</option>
+          <option value="guzheng">古筝伴奏</option>
         </select>
       </label>
       <label class="pattern-row">
@@ -960,11 +970,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261225-cache-v63"></script>
-<script src="./guzheng-synth.js?v=20261225-cache-v63"></script>
+<script src="./piano-sampler.js?v=20261225-cache-v64"></script>
+<script src="./guzheng-synth.js?v=20261225-cache-v64"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261225-cache-v63";
+  const APP_VERSION = "20261225-cache-v64";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -975,6 +985,7 @@
   let arrangementStyle = 0;
   let kalimbaStyle = 0;
   let pianoStyle = 1;
+  let guzhengStyle = 1;
   let runningAccompanimentMode = "kalimba";
   const MAJOR_SCALE_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
   const KEY_LABELS = ["C", "C#/D♭", "D", "D#/E♭", "E", "F", "F#/G♭", "G", "G#/A♭", "A", "A#/B♭", "B"];
@@ -1533,7 +1544,7 @@
   function restoreManualSettings() {
     try {
       const settings = JSON.parse(localStorage.getItem("tp-manual-accompaniment") || "{}");
-      manualMode = ["pop", "kalimba", "piano"].includes(settings.mode) ? settings.mode : "pop";
+      manualMode = ["pop", "kalimba", "piano", "guzheng"].includes(settings.mode) ? settings.mode : "pop";
       manualOctaveOffset = settings.octave === -12 ? -12 : 0;
     } catch {}
   }
@@ -1556,7 +1567,7 @@
   }
 
   function savedMode(settings) {
-    return ["pop", "piano"].includes(settings.mode) ? settings.mode : "kalimba";
+    return ["pop", "piano", "guzheng"].includes(settings.mode) ? settings.mode : "kalimba";
   }
 
   function readSavedAccompanimentSettings() {
@@ -1574,6 +1585,7 @@
       arrangementStyle = [0, 1, 2].includes(settings.arrangementStyle) ? settings.arrangementStyle : 0;
       kalimbaStyle = [0, 1, 2].includes(settings.kalimbaStyle) ? settings.kalimbaStyle : (settings.mode === "broken" || settings.broken ? 1 : 0);
       pianoStyle = [0, 1, 2].includes(settings.pianoStyle) ? settings.pianoStyle : 1;
+      guzhengStyle = [0, 1, 2].includes(settings.guzhengStyle) ? settings.guzhengStyle : 1;
       const bpm = Number(settings.bpm);
       return {
         notes: typeof settings.notes === "string" ? settings.notes : defaults.notes,
@@ -1594,6 +1606,7 @@
         mode: accompanimentMode.value,
         kalimbaStyle,
         pianoStyle,
+        guzhengStyle,
         arrangementStyle,
         loop: loopToggle.checked,
       }));
@@ -2198,7 +2211,7 @@
       if (pianoSampler) pianoSampler.connect(audioCtx, outputGain);
       if (guzhengSynth) {
         guzhengSynth.connect(audioCtx, outputGain);
-        if (selectedInstrument === "guzheng") void guzhengSynth.warm();
+        if (selectedInstrument === "guzheng" || manualMode === "guzheng" || accompanimentMode.value === "guzheng") void guzhengSynth.warm();
       }
       attachAudioStateHandler();
     }
@@ -2986,6 +2999,7 @@
     ensureAudioForPlayback();
     if (accompanimentRunning) stopAccompaniment();
     if (manualMode !== "pop") {
+      if (manualMode === "guzheng") prepareGuzhengSamples();
       if (manualMode === "piano") {
         preparePianoSamples();
         if (pianoPedalEnabled && manualArpeggioChord !== id) {
@@ -3008,7 +3022,7 @@
         for (let i = firstRecordedNote; i < recordedNotes.length; i++) recordedNotes[i].manualGeneration = manualGeneration;
       }
       manualChordNodes = manualChordNodes.filter((entry) => entry.end > time);
-      const entry = { nodes, end: time + (manualMode === "piano" ? 14 : duration) + 0.2, instrumentId: manualMode, recordedNotes: recordedNotes.slice(firstRecordedNote) };
+      const entry = { nodes, end: time + (manualMode === "piano" ? 14 : manualMode === "guzheng" ? 8 : duration) + 0.2, instrumentId: manualMode, recordedNotes: recordedNotes.slice(firstRecordedNote) };
       manualChordNodes.push(entry);
       if (manualMode === "piano") {
         if (pointerId !== null) manualPianoPointers.set(pointerId, entry);
@@ -3157,12 +3171,13 @@
     noteText.setAttribute("aria-label", text("noteInput"));
     tempoLabel.textContent = text("tempo");
     tempoSlider.setAttribute("aria-label", text("bpm"));
-    const modeLabels = { en: ["Kalimba", "Pop", "Piano"], zh: ["卡林巴伴奏", "流行", "钢琴伴奏"], ja: ["カリンバ伴奏", "ポップ", "ピアノ伴奏"], ko: ["칼림바 반주", "팝", "피아노 반주"], es: ["Kalimba", "Pop", "Piano"] };
+    const modeLabels = { en: ["Kalimba", "Pop", "Piano", "Guzheng"], zh: ["卡林巴伴奏", "流行", "钢琴伴奏", "古筝伴奏"], ja: ["カリンバ伴奏", "ポップ", "ピアノ伴奏", "古筝伴奏"], ko: ["칼림바 반주", "팝", "피아노 반주", "구정 반주"], es: ["Kalimba", "Pop", "Piano", "Guzheng"] };
     Array.from(accompanimentMode.options).forEach((option, i) => option.textContent = (modeLabels[selectedLanguage] || modeLabels.en)[i]);
     accompanimentMode.setAttribute("aria-label", text("accompaniment"));
     loopLabel.textContent = text("loop");
     accompanimentCancel.textContent = text("cancel");
     accompanimentForm.querySelector('button[type="submit"]').textContent = text("start");
+    updateArrangementButton();
   }
 
   function parseMelodyToken(token) {
@@ -3566,8 +3581,9 @@
       const entry = { oscs: [] };
       entries.push(entry);
       scheduleAccompanimentUI(startTime - 0.08, () => {
-        const style = mode === "piano" ? pianoStyle : kalimbaStyle;
-        const playPatternNote = (midi, time, duration) => playAccompanimentNote(midi, time, duration, null, 0.1, mode === "piano" ? "piano" : "kalimba");
+        const style = mode === "piano" ? pianoStyle : mode === "guzheng" ? guzhengStyle : kalimbaStyle;
+        const instrumentId = ["piano", "guzheng"].includes(mode) ? mode : "kalimba";
+        const playPatternNote = (midi, time, duration) => playAccompanimentNote(midi, time, duration, null, 0.1, instrumentId);
         if (style === 2) {
           denseKalimbaPattern(item.note).slice(0, beats * 4).forEach((midi, step) => {
             entry.oscs.push(...playPatternNote(midi, startTime + step * beatSeconds / 4,
@@ -3612,6 +3628,7 @@
     updateArrangementButton();
     ensureAudioForPlayback();
     if (mode === "piano") preparePianoSamples();
+    if (mode === "guzheng") prepareGuzhengSamples();
 
     accompanimentRunning = true;
     for (let beat = 4; beat > 0; beat -= 1) {
@@ -3879,11 +3896,12 @@
   }
 
   function updateManualStyleButton() {
-    const labels = { zh: ["流行", "卡林巴", "钢琴"], en: ["Pop", "Kalimba", "Piano"], ja: ["ポップ", "カリンバ", "ピアノ"], ko: ["팝", "칼림바", "피아노"], es: ["Pop", "Kalimba", "Piano"] };
+    const labels = { zh: ["流行", "卡林巴", "钢琴", "古筝"], en: ["Pop", "Kalimba", "Piano", "Guzheng"], ja: ["ポップ", "カリンバ", "ピアノ", "古筝"], ko: ["팝", "칼림바", "피아노", "구정"], es: ["Pop", "Kalimba", "Piano", "Guzheng"] };
     const names = labels[selectedLanguage] || labels.en;
     const button = document.getElementById("manual-style-button");
-    button.textContent = names[["pop", "kalimba", "piano"].indexOf(manualMode)];
+    button.textContent = names[["pop", "kalimba", "piano", "guzheng"].indexOf(manualMode)];
     document.getElementById("manual-piano-label").textContent = names[2];
+    document.getElementById("manual-guzheng-label").textContent = names[3];
     const strings = {
       zh: ["伴奏设置", "模式", "流行伴奏", "卡林巴", "音高", "高音伴奏（当前音高）", "低一个八度", "取消", "确定"],
       en: ["Accompaniment", "Style", "Pop", "Kalimba", "Register", "High (original)", "One octave lower", "Cancel", "Apply"],
@@ -3898,15 +3916,15 @@
   }
   pianoPedalButton.addEventListener("click", () => setPianoPedal(!pianoPedalEnabled));
   document.getElementById("manual-style-button").addEventListener("click", () => {
-    document.querySelector('input[name="manual-mode"][value="' + manualMode + '"]').checked = true;
-    document.querySelector('input[name="manual-pitch"][value="' + manualOctaveOffset + '"]').checked = true;
+    document.getElementById("manual-mode").value = manualMode;
+    document.getElementById("manual-pitch").value = String(manualOctaveOffset);
     document.getElementById("manual-settings").showModal();
   });
   document.getElementById("manual-settings-cancel").addEventListener("click", () => document.getElementById("manual-settings").close());
   document.getElementById("manual-settings-form").addEventListener("submit", (event) => {
     event.preventDefault();
-    const mode = document.querySelector('input[name="manual-mode"]:checked').value;
-    const offset = Number(document.querySelector('input[name="manual-pitch"]:checked').value);
+    const mode = document.getElementById("manual-mode").value;
+    const offset = Number(document.getElementById("manual-pitch").value);
     if (mode !== manualMode || offset !== manualOctaveOffset) {
       stopAccompaniment();
       manualMode = mode;
@@ -3915,21 +3933,28 @@
     }
     saveManualSettings();
     if (manualMode === "piano") preparePianoSamples();
+    if (manualMode === "guzheng") prepareGuzhengSamples();
     document.getElementById("manual-settings").close();
   });
   function updateArrangementButton() {
     const labels = runningAccompanimentMode === "pop"
       ? { zh: ["前奏", "主歌", "副歌"], ja: ["イントロ", "Aメロ", "サビ"], en: ["Intro", "Verse", "Chorus"], ko: ["전주", "벌스", "후렴"], es: ["Intro", "Verso", "Coro"] }
       : { zh: ["单音", "分解", "高密度分解"], ja: ["単音", "分解", "高速分解"], en: ["Single", "Arpeggio", "Dense arp."], ko: ["단음", "분산", "고밀도 분산"], es: ["Nota", "Arpegio", "Arp. denso"] };
-    const style = runningAccompanimentMode === "pop" ? arrangementStyle : runningAccompanimentMode === "piano" ? pianoStyle : kalimbaStyle;
+    const style = runningAccompanimentMode === "pop" ? arrangementStyle : runningAccompanimentMode === "piano" ? pianoStyle : runningAccompanimentMode === "guzheng" ? guzhengStyle : kalimbaStyle;
     const button = document.getElementById("arrangement-button");
-    button.textContent = (labels[selectedLanguage] || labels.en)[style];
-    button.title = button.textContent + " → " + (labels[selectedLanguage] || labels.en)[(style + 1) % 3];
+    button.replaceChildren(...(labels[selectedLanguage] || labels.en).map((label, index) => new Option(label, String(index))));
+    button.value = String(style);
+    const titles = { en: "Accompaniment style", zh: "伴奏风格", ja: "伴奏スタイル", ko: "반주 스타일", es: "Estilo de acompañamiento" };
+    button.title = titles[selectedLanguage] || titles.en;
+    button.setAttribute("aria-label", button.title);
   }
-  document.getElementById("arrangement-button").addEventListener("click", () => {
-    if (runningAccompanimentMode === "pop") arrangementStyle = (arrangementStyle + 1) % 3;
-    else if (runningAccompanimentMode === "piano") pianoStyle = (pianoStyle + 1) % 3;
-    else kalimbaStyle = (kalimbaStyle + 1) % 3;
+  document.getElementById("arrangement-button").addEventListener("change", (event) => {
+    const style = Number(event.target.value);
+    if (![0, 1, 2].includes(style)) return;
+    if (runningAccompanimentMode === "pop") arrangementStyle = style;
+    else if (runningAccompanimentMode === "piano") pianoStyle = style;
+    else if (runningAccompanimentMode === "guzheng") guzhengStyle = style;
+    else kalimbaStyle = style;
     saveAccompanimentSettings();
     updateArrangementButton();
   });
@@ -4005,6 +4030,7 @@
   accompanimentMode.addEventListener("change", () => {
     saveAccompanimentSettings();
     if (accompanimentMode.value === "piano") preparePianoSamples();
+    if (accompanimentMode.value === "guzheng") prepareGuzhengSamples();
   });
   loopToggle.addEventListener("change", saveAccompanimentSettings);
   noteText.addEventListener("input", (event) => {
@@ -4160,6 +4186,7 @@
   applyLanguage();
   setInstrument(selectedInstrument);
   if (manualMode === "piano" || accompanimentMode.value === "piano") preparePianoSamples();
+  if (manualMode === "guzheng" || accompanimentMode.value === "guzheng") prepareGuzhengSamples();
   setKey(readSavedKey());
 })();
 </script>
