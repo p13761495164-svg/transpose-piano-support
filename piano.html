@@ -960,10 +960,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261224-cache-v61"></script>
+<script src="./piano-sampler.js?v=20261225-cache-v62"></script>
+<script src="./guzheng-synth.js?v=20261225-cache-v62"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261224-cache-v61";
+  const APP_VERSION = "20261225-cache-v62";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -1375,6 +1376,7 @@
   let audioCtx = null;
   let outputGain = null;
   const pianoSampler = window.PianoSampler ? new window.PianoSampler() : null;
+  const guzhengSynth = window.GuzhengSynth ? new window.GuzhengSynth() : null;
   let volume = 1;
   let selectedInstrument = "kalimba";
   let selectedLanguage = "en";
@@ -2170,6 +2172,7 @@
     });
     accompanimentEntries = [];
     if (pianoSampler) pianoSampler.dispose();
+    if (guzhengSynth) guzhengSynth.dispose();
     if (audioCtx && audioCtx.state !== "closed" && audioCtx.close) {
       try {
         audioCtx.close().catch(() => {});
@@ -2193,6 +2196,7 @@
       outputGain.gain.value = volume;
       outputGain.connect(audioCtx.destination);
       if (pianoSampler) pianoSampler.connect(audioCtx, outputGain);
+      if (guzhengSynth) guzhengSynth.connect(audioCtx, outputGain);
       attachAudioStateHandler();
     }
 
@@ -2500,14 +2504,19 @@
     oscs.push(lfo);
   }
 
-  function playNote(midi, source = "lower") {
+  function playNote(midi, source = "lower", tremolo = false) {
     ensureAudioForPlayback();
     const selected = currentInstrument();
     const sustained = isSustainedInstrument(selected);
     const voiceKey = source + ":" + midi;
     const previous = oscMap.get(voiceKey);
     if (previous) {
-      stopOscillators(previous);
+      if (selected.id === "guzheng" && previous.instrumentId === "guzheng" && guzhengSynth) {
+        clearTimeout(previous.tid);
+        if (isRecording && previous.recordedNote && recordedNotes.includes(previous.recordedNote)) {
+          previous.recordedNote.duration = Math.max(0.05, Math.min(previous.recordedNote.duration, audioCtx.currentTime - previous.startedAt));
+        }
+      } else stopOscillators(previous);
       oscMap.delete(voiceKey);
     }
 
@@ -2525,7 +2534,21 @@
     }
 
     const t = audioCtx.currentTime;
-    const recordedNote = recordMidiNote(midi, t, currentMidiDuration(), 0, 96);
+    const recordedNote = recordMidiNote(midi, t, tremolo ? 0.18 : currentMidiDuration(), 0, tremolo ? 76 : 96);
+    if (selected.id === "guzheng" && guzhengSynth) {
+      const voice = guzhengSynth.play(midi, t, tremolo);
+      if (voice) {
+        const entry = { oscs: voice.oscs, tid: null, startedAt: t, recordedNote, instrumentId: "guzheng" };
+        entry.tid = setTimeout(() => {
+          if (oscMap.get(voiceKey) !== entry) return;
+          oscMap.delete(voiceKey);
+          if (![...pointerMidi.values()].includes(midi)) markActive(midi, false);
+        }, (voice.endTime - t + 0.1) * 1000);
+        oscMap.set(voiceKey, entry);
+        markActive(midi, true, source);
+        return;
+      }
+    }
     if (currentInstrument().id === "piano" && pianoSampler) {
       const voice = pianoSampler.play(midi, t);
       if (voice) {
@@ -2602,6 +2625,10 @@
     const selected = instrumentId ? INSTRUMENTS.find((item) => item.id === instrumentId) : currentInstrument();
     const recordedDuration = selected.id === "piano" && !pianoPedalEnabled ? Math.min(midiDuration, holdDuration + 0.13) : midiDuration;
     if (shouldRecord) recordMidiNote(midi, startTime, recordedDuration, 1, 86);
+    if (selected.id === "guzheng" && guzhengSynth) {
+      const voice = guzhengSynth.play(midi, startTime);
+      if (voice) return voice.oscs;
+    }
     if (selected.id === "piano" && pianoSampler) {
       const voice = pianoSampler.play(midi, startTime, holdDuration);
       if (voice) return voice.oscs;
@@ -3706,12 +3733,56 @@
       startScroll: scroll.scrollLeft,
       scroll,
       mode: "playing",
+      strokeY: event.clientY,
+      strokeDistance: 0,
+      strokeTime: event.timeStamp,
     });
+  }
+
+  function updateGuzhengTremolo(event, state) {
+    if (currentInstrument().id !== "guzheng" || state.mode === "scrolling") return false;
+    const dx = Math.abs(event.clientX - state.startX);
+    const dy = Math.abs(event.clientY - state.startY);
+    if (state.mode === "playing" && dy >= 12 && dy > dx * 1.3 && pointerMidi.has(event.pointerId)) {
+      state.mode = "tremolo";
+    }
+    if (state.mode !== "tremolo") return false;
+    const rect = state.scroll.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
+      state.strokeY = event.clientY;
+      state.strokeDistance = 0;
+      return true;
+    }
+    // Use the initial contact height so vertical strokes cannot fall from a black key onto a white key.
+    const midi = getMidiAtPoint(event.clientX, state.startY, state.scroll);
+    if (midi === null) return true;
+    const previous = pointerMidi.get(event.pointerId);
+    if (midi !== previous) {
+      pointerMidi.delete(event.pointerId);
+      if (previous !== undefined) stopNote(previous, state.scroll);
+      pointerMidi.set(event.pointerId, midi);
+      playNote(midi, state.scroll === upperScroll ? "upper" : "lower");
+      state.strokeDistance = 0;
+      state.strokeY = event.clientY;
+      state.strokeTime = event.timeStamp;
+      return true;
+    }
+    const distance = Math.abs(event.clientY - state.strokeY);
+    if (distance < 0.75) return true;
+    state.strokeDistance += distance;
+    state.strokeY = event.clientY;
+    if (state.strokeDistance >= 14 && event.timeStamp - state.strokeTime >= 60) {
+      playNote(midi, state.scroll === upperScroll ? "upper" : "lower", true);
+      state.strokeDistance = 0;
+      state.strokeTime = event.timeStamp;
+    }
+    return true;
   }
 
   function onPointerMove(event) {
     const state = pointerState.get(event.pointerId);
     if (!state) return;
+    if (updateGuzhengTremolo(event, state)) return;
 
     const dx = event.clientX - state.startX;
     const absDx = Math.abs(dx);
@@ -3765,6 +3836,7 @@
     noteHighlightAnimations.clear();
     oscMap.forEach(stopOscillators);
     oscMap.clear();
+    if (guzhengSynth) guzhengSynth.dispose();
     stopMidiPlayback();
     stopSpeech();
   }
