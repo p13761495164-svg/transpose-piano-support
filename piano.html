@@ -78,17 +78,17 @@
   }
 
   #key-select {
-    width: 106px;
+    width: 54px;
     max-width: 100%;
     min-width: 0;
     height: 36px;
-    padding: 0 10px;
+    padding: 0 2px;
     border: 1.5px solid #d1d5db;
     border-radius: 6px;
     background: #fff;
     color: #000;
     font: inherit;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
   }
@@ -97,6 +97,11 @@
   #topbar button:focus-visible {
     outline: 2px solid #237ad4;
     outline-offset: 2px;
+  }
+
+  #key-select:has(option[value="6"]:checked) {
+    padding-inline: 1px;
+    font-size: 11px;
   }
 
   #tone-control {
@@ -742,6 +747,7 @@
   @media (orientation: landscape) {
     #app.chord-mode.chords-left #manual-style-button { display: block; grid-row: 2; grid-column: 1; min-width: 0; padding: 3px; border: 1px solid #b8bec6; border-radius: 6px; background: #eef2f6; color: #111; font: inherit; font-size: 11px; overflow-wrap: anywhere; cursor: pointer; touch-action: none; }
     #app.chord-mode.chords-left { --chord-panel-width: clamp(168px, 22%, 240px); }
+    #app.chord-mode.chords-left #chord-panel { padding-left: 0; }
     #app.chord-mode.chords-left .chord-pad[data-chord="3"],
     #app.chord-mode.chords-left .chord-pad[data-chord="5"] { grid-column: 2 !important; }
     #app.chord-mode.chords-left .chord-pad[data-chord="4"],
@@ -953,11 +959,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261226-cache-v69"></script>
-<script src="./guzheng-synth.js?v=20261226-cache-v69"></script>
+<script src="./piano-sampler.js?v=20261226-cache-v70"></script>
+<script src="./guzheng-synth.js?v=20261226-cache-v70"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261226-cache-v69";
+  const APP_VERSION = "20261226-cache-v70";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
