@@ -976,11 +976,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261226-cache-v67"></script>
-<script src="./guzheng-synth.js?v=20261226-cache-v67"></script>
+<script src="./piano-sampler.js?v=20261226-cache-v68"></script>
+<script src="./guzheng-synth.js?v=20261226-cache-v68"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261226-cache-v67";
+  const APP_VERSION = "20261226-cache-v68";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -2749,13 +2749,13 @@
     if (![...pointerMidi.values()].includes(midi)) markActive(midi, false);
   }
 
-  function getMidiAtPoint(x, y, scroll = keyboardScroll) {
-    const rect = scroll.getBoundingClientRect();
+  function getMidiAtPoint(x, y, scroll = keyboardScroll, geometry = null) {
+    const rect = geometry?.rect || scroll.getBoundingClientRect();
     if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return null;
-    const top = keyTop();
+    const top = geometry?.top ?? keyTop();
     const localX = x - rect.left + scroll.scrollLeft - SIDE_PAD;
     const localY = y - rect.top;
-    const blackKeyHeight = scroll.querySelector(".black-key").getBoundingClientRect().height;
+    const blackKeyHeight = geometry?.blackKeyHeight ?? scroll.querySelector(".black-key").getBoundingClientRect().height;
 
     for (let i = 0; i < blackKeys.length; i += 1) {
       const key = blackKeys[i];
@@ -3757,20 +3757,97 @@
     scroll.setPointerCapture(event.pointerId);
 
     const state = {
-      startX: event.clientX,
-      startY: event.clientY,
-      startScroll: scroll.scrollLeft,
+      x: event.clientX,
+      y: event.clientY,
       scroll,
       mode: "playing",
       tremoloTimer: null,
+      hitMidi: null,
+      pan: null,
     };
     pointerState.set(event.pointerId, state);
     const midi = getMidiAtPoint(event.clientX, event.clientY, scroll);
+    state.hitMidi = midi;
     if (midi !== null) {
       pointerMidi.set(event.pointerId, midi);
       playNote(midi, scroll === upperScroll ? "upper" : "lower");
       startGuzhengTremolo(event.pointerId, state);
     }
+    prepareKeyboardPan(scroll);
+  }
+
+  function releasePointerNote(pointerId, state) {
+    stopGuzhengTremolo(state);
+    const midi = pointerMidi.get(pointerId);
+    pointerMidi.delete(pointerId);
+    if (midi !== undefined) stopNote(midi, state?.scroll);
+  }
+
+  function prepareKeyboardPan(scroll) {
+    const members = [...pointerState].filter(([, state]) => state.scroll === scroll);
+    members.forEach(([id, state]) => {
+      if (state.mode === "scrolling") {
+        state.mode = "pan-ended";
+        releasePointerNote(id, state);
+      }
+      state.pan = null;
+    });
+    if (members.length !== 2 || members.some(([, state]) => state.mode !== "playing")) return;
+    const pan = {
+      startScroll: scroll.scrollLeft,
+      centerX: (members[0][1].x + members[1][1].x) / 2,
+      members: members.map(([id, state]) => ({ id, state, x: state.x, y: state.y })),
+    };
+    members.forEach(([, state]) => { state.pan = pan; });
+  }
+
+  function updateKeyboardPan(state) {
+    const pan = state.pan;
+    if (!pan) return false;
+    const deltas = pan.members.map((member) => ({ x: member.state.x - member.x, y: member.state.y - member.y }));
+    const scrolling = pan.members.every((member) => member.state.mode === "scrolling");
+    const together = deltas[0].x * deltas[1].x > 0 && deltas.every((delta) => Math.abs(delta.x) > SCROLL_THRESHOLD && Math.abs(delta.x) > Math.abs(delta.y) * 1.5);
+    if (!scrolling && !together) return false;
+    if (!scrolling) {
+      pan.members.forEach((member) => {
+        member.state.mode = "scrolling";
+        releasePointerNote(member.id, member.state);
+      });
+    }
+    const centerX = (pan.members[0].state.x + pan.members[1].state.x) / 2;
+    state.scroll.scrollLeft = pan.startScroll - (centerX - pan.centerX);
+    return true;
+  }
+
+  function skipGuzhengGlissandoNote(midi) {
+    if (currentInstrument().id !== "guzheng") return false;
+    const interval = (midi % 12 - selectedKey + 12) % 12;
+    return interval === 5 || interval === 11;
+  }
+
+  function playGlissandoSegment(pointerId, state, fromX, fromY) {
+    // Fill the path between pointer events so fast swipes do not miss whole keys.
+    const steps = Math.max(1, Math.min(512, Math.ceil(Math.max(Math.abs(state.x - fromX), Math.abs(state.y - fromY)) / 8)));
+    const geometry = {
+      rect: state.scroll.getBoundingClientRect(),
+      top: keyTop(),
+      blackKeyHeight: state.scroll.querySelector(".black-key").getBoundingClientRect().height,
+    };
+    let changed = false;
+    for (let step = 1; step <= steps; step += 1) {
+      if (pointerState.get(pointerId) !== state) return;
+      const x = fromX + (state.x - fromX) * step / steps;
+      const y = fromY + (state.y - fromY) * step / steps;
+      const midi = getMidiAtPoint(x, y, state.scroll, geometry);
+      if (midi === state.hitMidi) continue;
+      state.hitMidi = midi;
+      changed = true;
+      releasePointerNote(pointerId, state);
+      if (midi === null || skipGuzhengGlissandoNote(midi)) continue;
+      pointerMidi.set(pointerId, midi);
+      playNote(midi, state.scroll === upperScroll ? "upper" : "lower");
+    }
+    if (changed) startGuzhengTremolo(pointerId, state);
   }
 
   function stopGuzhengTremolo(state) {
@@ -3810,55 +3887,19 @@
   function onPointerMove(event) {
     const state = pointerState.get(event.pointerId);
     if (!state) return;
-
-    const dx = event.clientX - state.startX;
-    const absDx = Math.abs(dx);
-    const absDy = Math.abs(event.clientY - state.startY);
-
-    if (state.mode === "playing" && pointerState.size === 1 && absDx > SCROLL_THRESHOLD && absDx > absDy * 1.5) {
-      state.mode = "scrolling";
-      stopGuzhengTremolo(state);
-      const midi = pointerMidi.get(event.pointerId);
-      if (midi !== undefined) {
-        pointerMidi.delete(event.pointerId);
-        stopNote(midi, state.scroll);
-      }
-    }
-
-    if (state.mode === "scrolling") {
-      state.scroll.scrollLeft = state.startScroll - dx;
-      return;
-    }
-
-    const midi = getMidiAtPoint(event.clientX, event.clientY, state.scroll);
-    if (midi === null) {
-      if (currentInstrument().id === "guzheng") {
-        stopGuzhengTremolo(state);
-        const previous = pointerMidi.get(event.pointerId);
-        pointerMidi.delete(event.pointerId);
-        if (previous !== undefined) stopNote(previous, state.scroll);
-      }
-      return;
-    }
-
-    const previous = pointerMidi.get(event.pointerId);
-    if (midi !== previous) {
-      pointerMidi.delete(event.pointerId);
-      if (previous !== undefined) stopNote(previous, state.scroll);
-      playNote(midi, state.scroll === upperScroll ? "upper" : "lower");
-      pointerMidi.set(event.pointerId, midi);
-      startGuzhengTremolo(event.pointerId, state);
-    }
+    event.preventDefault();
+    const fromX = state.x, fromY = state.y;
+    state.x = event.clientX;
+    state.y = event.clientY;
+    if (updateKeyboardPan(state) || state.mode !== "playing") return;
+    playGlissandoSegment(event.pointerId, state, fromX, fromY);
   }
 
   function onPointerUp(event) {
-    stopGuzhengTremolo(pointerState.get(event.pointerId));
-    const midi = pointerMidi.get(event.pointerId);
-    if (midi !== undefined) {
-      pointerMidi.delete(event.pointerId);
-      stopNote(midi, pointerState.get(event.pointerId)?.scroll || event.currentTarget);
-    }
+    const state = pointerState.get(event.pointerId);
+    releasePointerNote(event.pointerId, state);
     pointerState.delete(event.pointerId);
+    if (state) prepareKeyboardPan(state.scroll);
   }
 
   function releaseHeldNotes() {
