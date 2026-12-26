@@ -53,7 +53,6 @@
     position: relative;
     z-index: 30;
     padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
-    border-bottom: 1px solid #e5e7eb;
     background: #fff;
   }
 
@@ -755,7 +754,7 @@
   }
   .chord-pad[aria-pressed="true"] { color: #fff; background: #245e9c; border-color: #245e9c; }
   #app.chord-mode.chords-left #piano-area { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 0; }
-  #app.chord-mode.chords-left #chord-panel { position: absolute; inset: 0 auto 0 0; z-index: 20; width: clamp(150px, 30%, 320px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 4px; padding-left: max(4px, env(safe-area-inset-left, 0px)); background: rgba(243, 244, 246, 0.7); }
+  #app.chord-mode.chords-left #chord-panel { position: absolute; inset: 0 auto 0 0; z-index: 20; width: clamp(150px, 30%, 320px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 4px; padding-left: max(4px, env(safe-area-inset-left, 0px)); background: #f3f4f6; }
   #app.chord-mode.chords-left #keyboard-scroll { grid-column: 1; grid-row: 1; }
   #app.chord-mode.chords-left #chord-buttons { display: contents; }
   #app.chord-mode.chords-left #piano-pedal { grid-row: 3; grid-column: 1; }
@@ -780,9 +779,9 @@
   #app.chord-mode.chords-left .chord-pad,
   #app.chord-mode.chords-left #piano-pedal,
   #app.chord-mode.chords-left #manual-style-button,
-  #app.chord-mode.chords-left #swap-chord-layout { background: rgba(255, 255, 255, 0.68); border-color: #8b949e99; }
+  #app.chord-mode.chords-left #swap-chord-layout { background: #fff; border-color: #b8bec6; }
   #app.chord-mode.chords-left .chord-pad[aria-pressed="true"],
-  #app.chord-mode.chords-left #piano-pedal[aria-pressed="true"] { background: rgba(36, 94, 156, 0.76); border-color: #245e9ccc; }
+  #app.chord-mode.chords-left #piano-pedal[aria-pressed="true"] { background: #245e9c; border-color: #245e9c; }
   #manual-settings { width: min(340px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); overflow: auto; box-sizing: border-box; padding: 18px; border: 1px solid #ccc; border-radius: 8px; color: #111; background: white; }
   #manual-settings::backdrop { background: #0006; }
   #manual-settings { margin: auto; inset: 0; }
@@ -977,11 +976,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261226-cache-v66"></script>
-<script src="./guzheng-synth.js?v=20261226-cache-v66"></script>
+<script src="./piano-sampler.js?v=20261226-cache-v67"></script>
+<script src="./guzheng-synth.js?v=20261226-cache-v67"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261226-cache-v66";
+  const APP_VERSION = "20261226-cache-v67";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -995,7 +994,7 @@
   let guzhengStyle = 1;
   let runningAccompanimentMode = "kalimba";
   const MAJOR_SCALE_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
-  const KEY_LABELS = ["C", "C#/D♭", "D", "D#/E♭", "E", "F", "F#/G♭", "G", "G#/A♭", "A", "A#/B♭", "B"];
+  const KEY_LABELS = ["C", "D♭", "D", "E♭", "E", "F", "F♯/G♭", "G", "A♭", "A", "B♭", "B"];
   const KEY_ORDER = [6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5];
   const START_MIDI = 21;
   const TOTAL_KEYS = 88;
