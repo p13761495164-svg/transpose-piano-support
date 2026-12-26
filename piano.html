@@ -574,13 +574,15 @@
 
   .white-key {
     bottom: 0;
-    width: 55px;
+    width: 56px;
     background: #fff;
-    border: 1.5px solid #000;
-    border-radius: 0 0 6px 6px;
+    border: 1px solid #000;
+    border-left-width: 0;
     box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2);
     z-index: 1;
   }
+
+  .white-key:first-child { border-left-width: 1px; }
 
   .white-key.active {
     background: #d0d0d0;
@@ -753,7 +755,7 @@
   }
   .chord-pad[aria-pressed="true"] { color: #fff; background: #245e9c; border-color: #245e9c; }
   #app.chord-mode.chords-left #piano-area { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 0; }
-  #app.chord-mode.chords-left #chord-panel { position: absolute; inset: 0 auto 0 0; z-index: 20; width: clamp(150px, 30%, 320px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 4px; padding-left: max(4px, env(safe-area-inset-left, 0px)); background: rgba(243, 244, 246, 0.22); border-right: 1px solid #0002; box-shadow: 2px 0 8px #0002; }
+  #app.chord-mode.chords-left #chord-panel { position: absolute; inset: 0 auto 0 0; z-index: 20; width: clamp(150px, 30%, 320px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 4px; padding-left: max(4px, env(safe-area-inset-left, 0px)); background: rgba(243, 244, 246, 0.7); }
   #app.chord-mode.chords-left #keyboard-scroll { grid-column: 1; grid-row: 1; }
   #app.chord-mode.chords-left #chord-buttons { display: contents; }
   #app.chord-mode.chords-left #piano-pedal { grid-row: 3; grid-column: 1; }
@@ -975,11 +977,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261226-cache-v65"></script>
-<script src="./guzheng-synth.js?v=20261226-cache-v65"></script>
+<script src="./piano-sampler.js?v=20261226-cache-v66"></script>
+<script src="./guzheng-synth.js?v=20261226-cache-v66"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261226-cache-v65";
+  const APP_VERSION = "20261226-cache-v66";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -2776,7 +2778,7 @@
 
     for (let i = 0; i < whiteKeys.length; i += 1) {
       const left = i * WHITE_KEY_W;
-      if (localX >= left && localX <= left + WHITE_KEY_W - 1) {
+      if (localX >= left && localX < left + WHITE_KEY_W) {
         return whiteKeys[i].midi;
       }
     }
