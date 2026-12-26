@@ -50,9 +50,11 @@
     flex-shrink: 0;
     display: flex;
     align-items: stretch;
+    column-gap: 6px;
     position: relative;
     z-index: 30;
     padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
+    padding-inline: max(8px, env(safe-area-inset-left, 0px)) max(8px, env(safe-area-inset-right, 0px));
     background: #fff;
   }
 
@@ -60,44 +62,41 @@
     flex: 1;
     min-width: 0;
     flex-shrink: 0;
-    overflow-x: auto;
-    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    overflow: hidden;
+    padding: 6px 0;
     scrollbar-width: none;
     background: #fff;
   }
-  #arrangement-button { flex: 0 0 auto; align-self: center; margin-left: max(6px, env(safe-area-inset-left, 0px)); padding: 6px 3px; min-height: 32px; width: 106px; max-width: 25vw; border: 1px solid #b8bec6; border-radius: 5px; background: #f3f4f6; color: #111; font: inherit; font-size: 12px; cursor: pointer; }
+  #arrangement-button { flex: 0 0 auto; align-self: center; padding: 0 6px; height: 36px; width: 106px; max-width: 28vw; border: 1.5px solid #d1d5db; border-radius: 6px; background: #fff; color: #111; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 
   #key-selector::-webkit-scrollbar,
   #keyboard-scroll::-webkit-scrollbar {
     display: none;
   }
 
-  #key-selector-inner {
-    display: flex;
-    gap: 8px;
-    min-width: max-content;
-  }
-
-  .key-button {
-    min-width: 44px;
-    padding: 7px 15px;
+  #key-select {
+    width: 106px;
+    max-width: 100%;
+    min-width: 0;
+    height: 36px;
+    padding: 0 10px;
     border: 1.5px solid #d1d5db;
-    border-radius: 9999px;
+    border-radius: 6px;
     background: #fff;
     color: #000;
     font: inherit;
     font-size: 13px;
     font-weight: 600;
-    line-height: 1.2;
-    white-space: nowrap;
     cursor: pointer;
-    transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
   }
 
-  .key-button.active {
-    background: #000;
-    color: #fff;
-    border-color: #000;
+  #key-select:focus-visible,
+  #topbar button:focus-visible {
+    outline: 2px solid #237ad4;
+    outline-offset: 2px;
   }
 
   #tone-control {
@@ -105,7 +104,7 @@
     display: flex;
     align-items: center;
     position: relative;
-    padding: 6px 5px 6px 8px;
+    padding: 6px 0;
     background: #fff;
   }
 
@@ -114,7 +113,7 @@
     display: flex;
     align-items: center;
     position: relative;
-    padding: 6px 5px 6px 8px;
+    padding: 6px 0;
     background: #fff;
   }
 
@@ -123,7 +122,7 @@
     flex-shrink: 0;
     align-items: center;
     position: relative;
-    padding: 6px 8px 6px 0;
+    padding: 6px 0;
     background: #fff;
   }
 
@@ -131,7 +130,7 @@
     flex-shrink: 0;
     display: flex;
     align-items: center;
-    padding: 6px 8px 6px 0;
+    padding: 6px 0;
     background: #fff;
   }
 
@@ -139,7 +138,7 @@
     flex-shrink: 0;
     display: flex;
     align-items: center;
-    padding: 6px 8px 6px 0;
+    padding: 6px 0;
     background: #fff;
   }
 
@@ -148,7 +147,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 6px 8px 6px 0;
+    padding: 6px 0;
     background: #fff;
   }
 
@@ -156,7 +155,7 @@
     flex-shrink: 0;
     display: flex;
     align-items: center;
-    padding: 6px 8px 6px 0;
+    padding: 6px 0;
     background: #fff;
   }
 
@@ -170,9 +169,9 @@
     min-width: 56px;
     max-width: 108px;
     height: 36px;
-    padding: 0 8px;
+    padding: 0 12px;
     border: 1.5px solid #d1d5db;
-    border-radius: 18px;
+    border-radius: 6px;
     background: #fff;
     color: #000;
     font: inherit;
@@ -185,12 +184,14 @@
     cursor: pointer;
   }
 
+  #tone-button { max-width: none; }
+
   #video-button {
     min-width: 42px;
     height: 36px;
-    padding: 0 8px;
+    padding: 0 12px;
     border: 1.5px solid #d1d5db;
-    border-radius: 18px;
+    border-radius: 6px;
     background: #fff;
     color: #000;
     font: inherit;
@@ -209,6 +210,7 @@
   #record-button:active,
   #discard-record-button:active,
   #midi-button:active,
+  #arrangement-button:active,
   #video-button:active {
     background: #f0f0f0;
     border-color: #999;
@@ -229,8 +231,8 @@
     display: inline-block;
   }
   #cancel-record-button {
-    flex: 0 0 36px; width: 36px; height: 32px; padding: 0;
-    border: 1px solid #dc2626; border-radius: 6px;
+    flex: 0 0 36px; width: 36px; height: 36px; padding: 0; align-self: center;
+    border: 1.5px solid #dc2626; border-radius: 6px;
     background: #fff; color: #b91c1c; font-size: 23px; cursor: pointer;
   }
 
@@ -636,23 +638,7 @@
     border-color: #ca8a04;
   }
 
-  @media (max-width: 560px) {
-    #key-selector {
-      padding: 10px 12px;
-    }
-
-    #key-selector-inner {
-      gap: 6px;
-    }
-
-    .key-button {
-      padding: 7px 12px;
-      font-size: 12px;
-    }
-  }
-
   @media (orientation: portrait) {
-    #tone-control,
     #accompaniment-control,
     #record-control,
     #midi-control,
@@ -671,31 +657,21 @@
     }
 
     #key-selector {
-      padding: 4px 12px 6px;
+      padding: 3px 0;
     }
 
-    #key-selector-inner {
-      gap: 6px;
-    }
-
-    .key-button {
-      min-width: 42px;
-      padding: 5px 13px;
+    #key-select {
+      height: 32px;
       font-size: 12px;
     }
 
-    #tone-control {
-      padding: 3px 4px 3px 6px;
-    }
-
-    #language-control {
-      padding: 3px 4px 3px 6px;
-    }
-
+    #tone-control,
+    #language-control,
+    #tools-control,
     #accompaniment-control,
     #record-control,
     #midi-control,
-    #video-control { padding: 3px 5px 3px 0; }
+    #video-control { padding: 3px 0; }
 
     #tone-button,
     #language-button,
@@ -705,15 +681,14 @@
     #midi-button {
       min-width: 40px;
       height: 32px;
-      padding: 0 7px;
-      font-size: 11px;
     }
+
+    #arrangement-button,
+    #cancel-record-button { height: 32px; }
 
     #video-button {
       min-width: 40px;
       height: 32px;
-      padding: 0 7px;
-      font-size: 11px;
     }
 
     #video-stage {
@@ -753,9 +728,11 @@
     .chord-pad small { font-size: 10px; overflow-wrap: anywhere; max-width: 100%; }
   }
   .chord-pad[aria-pressed="true"] { color: #fff; background: #245e9c; border-color: #245e9c; }
-  #app.chord-mode.chords-left #piano-area { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 0; }
-  #app.chord-mode.chords-left #chord-panel { position: absolute; inset: 0 auto 0 0; z-index: 20; width: clamp(150px, 30%, 320px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 4px; padding-left: max(4px, env(safe-area-inset-left, 0px)); background: #f3f4f6; }
-  #app.chord-mode.chords-left #keyboard-scroll { grid-column: 1; grid-row: 1; }
+  #app.chord-mode.chords-left { --chord-panel-width: clamp(150px, 30%, 320px); }
+  #app.chord-mode.chords-left #piano-area { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 0; background: #fff; }
+  #app.chord-mode.chords-left #chord-panel { position: absolute; inset: var(--key-top) auto 0 0; z-index: 20; width: var(--chord-panel-width); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 0 10px 0 max(0px, env(safe-area-inset-left, 0px)); background: #fff; }
+  #app.chord-mode.chords-left #chord-panel::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 1px; background: #000; pointer-events: none; }
+  #app.chord-mode.chords-left #keyboard-scroll { grid-column: 1; grid-row: 1; clip-path: inset(0 0 0 var(--chord-panel-width)); }
   #app.chord-mode.chords-left #chord-buttons { display: contents; }
   #app.chord-mode.chords-left #piano-pedal { grid-row: 3; grid-column: 1; }
   #app.chord-mode.chords-left .chord-pad { grid-column: var(--side-column) !important; grid-row: var(--side-row) !important; padding: 2px; overflow-wrap: anywhere; }
@@ -764,7 +741,7 @@
   #app.chord-mode.chords-left #swap-chord-layout { position: static; grid-column: 3; grid-row: 5; width: auto; height: auto; min-width: 0; }
   @media (orientation: landscape) {
     #app.chord-mode.chords-left #manual-style-button { display: block; grid-row: 2; grid-column: 1; min-width: 0; padding: 3px; border: 1px solid #b8bec6; border-radius: 6px; background: #eef2f6; color: #111; font: inherit; font-size: 11px; overflow-wrap: anywhere; cursor: pointer; touch-action: none; }
-    #app.chord-mode.chords-left #chord-panel { width: clamp(168px, 22%, 240px); padding-left: 4px; }
+    #app.chord-mode.chords-left { --chord-panel-width: clamp(168px, 22%, 240px); }
     #app.chord-mode.chords-left .chord-pad[data-chord="3"],
     #app.chord-mode.chords-left .chord-pad[data-chord="5"] { grid-column: 2 !important; }
     #app.chord-mode.chords-left .chord-pad[data-chord="4"],
@@ -779,7 +756,7 @@
   #app.chord-mode.chords-left .chord-pad,
   #app.chord-mode.chords-left #piano-pedal,
   #app.chord-mode.chords-left #manual-style-button,
-  #app.chord-mode.chords-left #swap-chord-layout { background: #fff; border-color: #b8bec6; }
+  #app.chord-mode.chords-left #swap-chord-layout { background: #fff; border-color: #d8dce1; }
   #app.chord-mode.chords-left .chord-pad[aria-pressed="true"],
   #app.chord-mode.chords-left #piano-pedal[aria-pressed="true"] { background: #245e9c; border-color: #245e9c; }
   #manual-settings { width: min(340px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); overflow: auto; box-sizing: border-box; padding: 18px; border: 1px solid #ccc; border-radius: 8px; color: #111; background: white; }
@@ -792,12 +769,12 @@
   #manual-settings .actions { display: flex; justify-content: flex-end; gap: 8px; }
   #manual-settings .actions button { padding: 8px 16px; border: 1px solid #ccc; border-radius: 5px; background: white; color: #111; }
   #manual-settings .actions button[type="submit"] { background: #111; color: white; }
-  #keyboard-mode-badge { position: absolute; right: 2px; bottom: 0; font-size: 10px; font-weight: bold; line-height: 12px; background: inherit; }
   #keyboard-scroll-upper::-webkit-scrollbar { display: none; }
-  #language-button[aria-pressed="true"] { background: #111; color: #fff; }
-  #language-button svg { width: 24px; height: 24px; }
-    #app.dual-keyboard #piano-area { flex-direction: column; min-height: 0; gap: 3px; background: #999; }
-    #app.dual-keyboard #keyboard-scroll-upper { display: block; }
+  body:has(#app.dual-keyboard) { --key-top: 0px; }
+    #app.dual-keyboard #piano-area { flex-direction: column; min-height: 0; gap: 8px; background: #f4f5f7; }
+    #app.dual-keyboard #keyboard-scroll-upper { display: block; position: relative; z-index: 1; box-shadow: 0 2px 4px #16202a0a; }
+    #app.dual-keyboard #keyboard-scroll-upper .white-key { border-bottom: 1px solid #000; box-shadow: none; }
+    #app.dual-keyboard #keyboard-scroll .white-key { border-top-width: 0; }
     #app.dual-keyboard #keyboard-scroll,
     #app.dual-keyboard #keyboard-scroll-upper { flex: 1 1 0; min-height: 0; }
     #app.dual-keyboard #keyboard-inner,
@@ -811,8 +788,8 @@
   #app.dual-keyboard .white-key.active:not(.midi-playing) .c-label:not(.central) { color: #374151; }
 </style>
 <style>
-  #progression { display: none; align-items: center; gap: 8px; min-height: 32px; width: 100%; overflow-x: hidden; }
-  #app.accompaniment-running #key-selector-inner { display: none; }
+  #progression { display: none; align-items: center; gap: 8px; min-height: 32px; min-width: 0; width: 100%; overflow-x: hidden; }
+  #app.accompaniment-running #key-select { display: none; }
   #app.accompaniment-running #progression { display: flex; }
   .progression-step { flex-shrink: 0; padding: 6px 12px; border-radius: 4px; font-weight: 700; color: #555; }
   .progression-step.current { background: #2563eb; color: white; }
@@ -831,13 +808,13 @@
 <body>
 <div id="app">
   <div id="topbar">
-    <select id="arrangement-button" aria-label="伴奏风格" hidden></select>
+    <button id="arrangement-button" type="button" aria-label="伴奏风格" hidden></button>
     <div id="key-selector">
-      <div id="key-selector-inner"></div>
+      <select id="key-select" aria-label="选择调号"></select>
       <div id="progression" role="list" aria-label="Accompaniment progression"></div>
     </div>
     <div id="language-control">
-      <button id="language-button" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="3" width="20" height="7" rx="1"/><path d="M7 3v4m5-4v4m5-4v4"/><rect x="2" y="14" width="20" height="7" rx="1"/><path d="M7 14v4m5-4v4m5-4v4"/></svg></button>
+      <button id="language-button" type="button">单层</button>
     </div>
     <div id="tools-control">
       <button id="tools-button" type="button" title="功能" aria-label="功能">功能</button>
@@ -976,11 +953,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261226-cache-v68"></script>
-<script src="./guzheng-synth.js?v=20261226-cache-v68"></script>
+<script src="./piano-sampler.js?v=20261226-cache-v69"></script>
+<script src="./guzheng-synth.js?v=20261226-cache-v69"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261226-cache-v68";
+  const APP_VERSION = "20261226-cache-v69";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -1004,7 +981,7 @@
   const DECAY = 3.0;
   const SCROLL_THRESHOLD = 14;
 
-  const keySelectorInner = document.getElementById("key-selector-inner");
+  const keySelect = document.getElementById("key-select");
   const keyboardScroll = document.getElementById("keyboard-scroll");
   const keyboardInner = document.getElementById("keyboard-inner");
   const languageControl = document.getElementById("language-control");
@@ -2861,12 +2838,10 @@
   }
 
   function setKey(index) {
+    if (!KEY_ORDER.includes(index)) return;
     selectedKey = index;
     saveKey(selectedKey);
-
-    Array.from(keySelectorInner.children).forEach((button) => {
-      button.classList.toggle("active", Number(button.dataset.keyIndex) === selectedKey);
-    });
+    keySelect.value = String(index);
 
     renderKeys();
     renderChordButtons();
@@ -2876,14 +2851,12 @@
   }
 
   function renderSelector() {
+    keySelect.replaceChildren();
     KEY_ORDER.forEach((index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "key-button";
-      button.dataset.keyIndex = String(index);
-      button.textContent = KEY_LABELS[index];
-      button.addEventListener("click", () => setKey(index));
-      keySelectorInner.appendChild(button);
+      const option = document.createElement("option");
+      option.value = String(index);
+      option.textContent = KEY_LABELS[index];
+      keySelect.appendChild(option);
     });
   }
 
@@ -2895,7 +2868,7 @@
     if (instrument.id === "piano") preparePianoSamples();
     if (instrument.id === "guzheng") prepareGuzhengSamples();
     const label = instrumentLabel(instrument.id);
-    toneButton.textContent = text("tone");
+    toneButton.textContent = label;
     toneButton.title = label;
     toneButton.setAttribute("aria-label", text("currentTone") + label);
     tonePopover.querySelectorAll(".tone-option").forEach((button) => {
@@ -2932,19 +2905,12 @@
   }
 
   function updateKeyboardButton() {
-    const labels = { en: ["Single keyboard", "Dual keyboard", "Chords"], zh: ["单层键盘", "双层键盘", "和弦模式"], ja: ["1段鍵盤", "2段鍵盤", "コード"], ko: ["1단 건반", "2단 건반", "코드"], es: ["Un teclado", "Doble teclado", "Acordes"] };
+    const labels = { en: ["Single", "Dual", "Chords"], zh: ["单层", "双层", "和弦"], ja: ["1段", "2段", "コード"], ko: ["1단", "2단", "코드"], es: ["Una", "Doble", "Acordes"] };
     const names = labels[selectedLanguage] || labels.en;
+    languageButton.textContent = names[keyboardMode];
     languageButton.title = names[keyboardMode] + " → " + names[(keyboardMode + 1) % 3];
     languageButton.setAttribute("aria-label", languageButton.title);
     languageButton.removeAttribute("aria-pressed");
-    let badge = document.getElementById("keyboard-mode-badge");
-    if (!badge) {
-      badge = document.createElement("span");
-      badge.id = "keyboard-mode-badge";
-      badge.setAttribute("aria-hidden", "true");
-      languageButton.appendChild(badge);
-    }
-    badge.textContent = ["1", "2", "C"][keyboardMode];
     renderChordButtons();
   }
 
@@ -3129,7 +3095,7 @@
     });
     const instrument = currentInstrument();
     const label = instrumentLabel(instrument.id);
-    toneButton.textContent = text("tone");
+    toneButton.textContent = label;
     toneButton.title = label;
     toneButton.setAttribute("aria-label", text("currentTone") + label);
     menuToneSelect.value = instrument.id;
@@ -3145,6 +3111,8 @@
     renderProgressionLibrary();
     document.documentElement.lang = selectedLanguage === "zh" ? "zh-CN" : selectedLanguage;
     document.title = text("appTitle");
+    const keyLabels = { en: "Select key", zh: "选择调号", ja: "調を選択", ko: "조 선택", es: "Elegir tonalidad" };
+    keySelect.setAttribute("aria-label", keyLabels[selectedLanguage] || keyLabels.en);
 
     updateKeyboardButton();
 
@@ -3300,7 +3268,7 @@
     if (!accompanimentRunning) return;
     const step = progression.querySelector(".current") || progression.firstElementChild;
     if (!step) return;
-    const width = progression.clientWidth;
+    const width = progression.parentElement.clientWidth;
     const anchor = width / 3;
     progression.style.paddingLeft = anchor + "px";
     progression.style.paddingRight = (width - anchor) + "px";
@@ -3990,28 +3958,33 @@
     if (manualMode === "guzheng") prepareGuzhengSamples();
     document.getElementById("manual-settings").close();
   });
+  function currentArrangementStyle() {
+    return runningAccompanimentMode === "pop" ? arrangementStyle : runningAccompanimentMode === "piano" ? pianoStyle : runningAccompanimentMode === "guzheng" ? guzhengStyle : kalimbaStyle;
+  }
+
   function updateArrangementButton() {
     const labels = runningAccompanimentMode === "pop"
       ? { zh: ["前奏", "主歌", "副歌"], ja: ["イントロ", "Aメロ", "サビ"], en: ["Intro", "Verse", "Chorus"], ko: ["전주", "벌스", "후렴"], es: ["Intro", "Verso", "Coro"] }
       : { zh: ["单音", "分解", "高密度分解"], ja: ["単音", "分解", "高速分解"], en: ["Single", "Arpeggio", "Dense arp."], ko: ["단음", "분산", "고밀도 분산"], es: ["Nota", "Arpegio", "Arp. denso"] };
-    const style = runningAccompanimentMode === "pop" ? arrangementStyle : runningAccompanimentMode === "piano" ? pianoStyle : runningAccompanimentMode === "guzheng" ? guzhengStyle : kalimbaStyle;
+    const style = currentArrangementStyle();
     const button = document.getElementById("arrangement-button");
-    button.replaceChildren(...(labels[selectedLanguage] || labels.en).map((label, index) => new Option(label, String(index))));
-    button.value = String(style);
+    const names = labels[selectedLanguage] || labels.en;
+    button.textContent = names[style];
     const titles = { en: "Accompaniment style", zh: "伴奏风格", ja: "伴奏スタイル", ko: "반주 스타일", es: "Estilo de acompañamiento" };
-    button.title = titles[selectedLanguage] || titles.en;
+    button.title = (titles[selectedLanguage] || titles.en) + ": " + names[style] + " → " + names[(style + 1) % names.length];
     button.setAttribute("aria-label", button.title);
   }
-  document.getElementById("arrangement-button").addEventListener("change", (event) => {
-    const style = Number(event.target.value);
-    if (![0, 1, 2].includes(style)) return;
+  function cycleArrangementStyle() {
+    const style = (currentArrangementStyle() + 1) % 3;
     if (runningAccompanimentMode === "pop") arrangementStyle = style;
     else if (runningAccompanimentMode === "piano") pianoStyle = style;
     else if (runningAccompanimentMode === "guzheng") guzhengStyle = style;
     else kalimbaStyle = style;
     saveAccompanimentSettings();
     updateArrangementButton();
-  });
+  }
+  document.getElementById("arrangement-button").addEventListener("click", cycleArrangementStyle);
+  keySelect.addEventListener("change", () => setKey(Number(keySelect.value)));
   document.getElementById("swap-chord-layout").addEventListener("click", (event) => {
     releaseHeldNotes();
     chordLayout = (chordLayout + 1) % 3;
