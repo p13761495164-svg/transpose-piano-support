@@ -752,9 +752,9 @@
     .chord-pad small { font-size: 10px; overflow-wrap: anywhere; max-width: 100%; }
   }
   .chord-pad[aria-pressed="true"] { color: #fff; background: #245e9c; border-color: #245e9c; }
-  #app.chord-mode.chords-left #piano-area { grid-template-columns: clamp(150px, 30%, 320px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-  #app.chord-mode.chords-left #chord-panel { grid-column: 1; grid-row: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 4px; padding-left: max(4px, env(safe-area-inset-left, 0px)); }
-  #app.chord-mode.chords-left #keyboard-scroll { grid-column: 2; grid-row: 1; }
+  #app.chord-mode.chords-left #piano-area { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 0; }
+  #app.chord-mode.chords-left #chord-panel { position: absolute; inset: 0 auto 0 0; z-index: 20; width: clamp(150px, 30%, 320px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 4px; padding-left: max(4px, env(safe-area-inset-left, 0px)); background: rgba(243, 244, 246, 0.22); border-right: 1px solid #0002; box-shadow: 2px 0 8px #0002; }
+  #app.chord-mode.chords-left #keyboard-scroll { grid-column: 1; grid-row: 1; }
   #app.chord-mode.chords-left #chord-buttons { display: contents; }
   #app.chord-mode.chords-left #piano-pedal { grid-row: 3; grid-column: 1; }
   #app.chord-mode.chords-left .chord-pad { grid-column: var(--side-column) !important; grid-row: var(--side-row) !important; padding: 2px; overflow-wrap: anywhere; }
@@ -763,8 +763,7 @@
   #app.chord-mode.chords-left #swap-chord-layout { position: static; grid-column: 3; grid-row: 5; width: auto; height: auto; min-width: 0; }
   @media (orientation: landscape) {
     #app.chord-mode.chords-left #manual-style-button { display: block; grid-row: 2; grid-column: 1; min-width: 0; padding: 3px; border: 1px solid #b8bec6; border-radius: 6px; background: #eef2f6; color: #111; font: inherit; font-size: 11px; overflow-wrap: anywhere; cursor: pointer; touch-action: none; }
-    #app.chord-mode.chords-left #piano-area { grid-template-columns: clamp(168px, 22%, 240px) minmax(0, 1fr); }
-    #app.chord-mode.chords-left #chord-panel { padding-left: 4px; }
+    #app.chord-mode.chords-left #chord-panel { width: clamp(168px, 22%, 240px); padding-left: 4px; }
     #app.chord-mode.chords-left .chord-pad[data-chord="3"],
     #app.chord-mode.chords-left .chord-pad[data-chord="5"] { grid-column: 2 !important; }
     #app.chord-mode.chords-left .chord-pad[data-chord="4"],
@@ -776,6 +775,12 @@
   #app.chord-mode.chords-left #manual-style-button { display: block; grid-row: 2; grid-column: 1; min-width: 0; padding: 3px; border: 1px solid #b8bec6; border-radius: 6px; background: #eef2f6; color: #111; font: inherit; font-size: 11px; overflow-wrap: anywhere; cursor: pointer; }
   #app.chord-mode.chords-left .chord-pad[data-chord="3"] { grid-column: 2 !important; }
   #app.chord-mode.chords-left .chord-pad[data-chord="4"] { grid-column: 3 !important; }
+  #app.chord-mode.chords-left .chord-pad,
+  #app.chord-mode.chords-left #piano-pedal,
+  #app.chord-mode.chords-left #manual-style-button,
+  #app.chord-mode.chords-left #swap-chord-layout { background: rgba(255, 255, 255, 0.68); border-color: #8b949e99; }
+  #app.chord-mode.chords-left .chord-pad[aria-pressed="true"],
+  #app.chord-mode.chords-left #piano-pedal[aria-pressed="true"] { background: rgba(36, 94, 156, 0.76); border-color: #245e9ccc; }
   #manual-settings { width: min(340px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); overflow: auto; box-sizing: border-box; padding: 18px; border: 1px solid #ccc; border-radius: 8px; color: #111; background: white; }
   #manual-settings::backdrop { background: #0006; }
   #manual-settings { margin: auto; inset: 0; }
@@ -970,11 +975,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261225-cache-v64"></script>
-<script src="./guzheng-synth.js?v=20261225-cache-v64"></script>
+<script src="./piano-sampler.js?v=20261226-cache-v65"></script>
+<script src="./guzheng-synth.js?v=20261226-cache-v65"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261225-cache-v64";
+  const APP_VERSION = "20261226-cache-v65";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -2164,6 +2169,7 @@
   }
 
   function resetAudioContext() {
+    pointerState.forEach(stopGuzhengTremolo);
     window.clearTimeout(audioRebuildTimer);
     audioRebuildTimer = null;
     stopAccompaniment();
@@ -2881,6 +2887,7 @@
   }
 
   function setInstrument(instrumentId) {
+    pointerState.forEach(stopGuzhengTremolo);
     selectedInstrument = instrumentId;
     const instrument = currentInstrument();
     saveInstrument(instrument.id);
@@ -3748,68 +3755,60 @@
     const scroll = event.currentTarget;
     scroll.setPointerCapture(event.pointerId);
 
-    const midi = getMidiAtPoint(event.clientX, event.clientY, scroll);
-    if (midi !== null) {
-      pointerMidi.set(event.pointerId, midi);
-      playNote(midi, scroll === upperScroll ? "upper" : "lower");
-    }
-
-    pointerState.set(event.pointerId, {
+    const state = {
       startX: event.clientX,
       startY: event.clientY,
       startScroll: scroll.scrollLeft,
       scroll,
       mode: "playing",
-      strokeY: event.clientY,
-      strokeDistance: 0,
-      strokeTime: event.timeStamp,
-    });
+      tremoloTimer: null,
+    };
+    pointerState.set(event.pointerId, state);
+    const midi = getMidiAtPoint(event.clientX, event.clientY, scroll);
+    if (midi !== null) {
+      pointerMidi.set(event.pointerId, midi);
+      playNote(midi, scroll === upperScroll ? "upper" : "lower");
+      startGuzhengTremolo(event.pointerId, state);
+    }
   }
 
-  function updateGuzhengTremolo(event, state) {
-    if (currentInstrument().id !== "guzheng" || state.mode === "scrolling") return false;
-    const dx = Math.abs(event.clientX - state.startX);
-    const dy = Math.abs(event.clientY - state.startY);
-    if (state.mode === "playing" && dy >= 12 && dy > dx * 1.3 && pointerMidi.has(event.pointerId)) {
-      state.mode = "tremolo";
-    }
-    if (state.mode !== "tremolo") return false;
-    const rect = state.scroll.getBoundingClientRect();
-    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
-      state.strokeY = event.clientY;
-      state.strokeDistance = 0;
-      return true;
-    }
-    // Use the initial contact height so vertical strokes cannot fall from a black key onto a white key.
-    const midi = getMidiAtPoint(event.clientX, state.startY, state.scroll);
-    if (midi === null) return true;
-    const previous = pointerMidi.get(event.pointerId);
-    if (midi !== previous) {
-      pointerMidi.delete(event.pointerId);
-      if (previous !== undefined) stopNote(previous, state.scroll);
-      pointerMidi.set(event.pointerId, midi);
-      playNote(midi, state.scroll === upperScroll ? "upper" : "lower");
-      state.strokeDistance = 0;
-      state.strokeY = event.clientY;
-      state.strokeTime = event.timeStamp;
-      return true;
-    }
-    const distance = Math.abs(event.clientY - state.strokeY);
-    if (distance < 0.75) return true;
-    state.strokeDistance += distance;
-    state.strokeY = event.clientY;
-    if (state.strokeDistance >= 14 && event.timeStamp - state.strokeTime >= 60) {
-      playNote(midi, state.scroll === upperScroll ? "upper" : "lower", true);
-      state.strokeDistance = 0;
-      state.strokeTime = event.timeStamp;
-    }
-    return true;
+  function stopGuzhengTremolo(state) {
+    if (!state) return;
+    clearTimeout(state.tremoloTimer);
+    state.tremoloTimer = null;
+    state.tremoloSession = null;
+  }
+
+  function guzhengTremoloInterval() {
+    const bpm = Math.max(40, Math.min(180, Number(tempoSlider.value) || 70));
+    return 60000 / bpm / 6;
+  }
+
+  function startGuzhengTremolo(pointerId, state) {
+    stopGuzhengTremolo(state);
+    if (currentInstrument().id !== "guzheng" || !pointerMidi.has(pointerId)) return;
+    const session = {};
+    state.tremoloSession = session;
+    let nextStrike = performance.now() + guzhengTremoloInterval() * 2;
+    const repeat = () => {
+      if (state.tremoloSession !== session) return;
+      state.tremoloTimer = null;
+      if (pointerState.get(pointerId) !== state || state.mode !== "playing" || currentInstrument().id !== "guzheng" || !pointerMidi.has(pointerId)) return;
+      playNote(pointerMidi.get(pointerId), state.scroll === upperScroll ? "upper" : "lower", true);
+      if (pointerState.get(pointerId) !== state || state.tremoloSession !== session) return;
+      const interval = guzhengTremoloInterval();
+      nextStrike += interval;
+      // Skip missed subdivisions after a stalled frame instead of playing a burst of notes.
+      const now = performance.now();
+      if (nextStrike <= now) nextStrike += (Math.floor((now - nextStrike) / interval) + 1) * interval;
+      state.tremoloTimer = setTimeout(repeat, Math.max(0, nextStrike - now));
+    };
+    state.tremoloTimer = setTimeout(repeat, Math.max(0, nextStrike - performance.now()));
   }
 
   function onPointerMove(event) {
     const state = pointerState.get(event.pointerId);
     if (!state) return;
-    if (updateGuzhengTremolo(event, state)) return;
 
     const dx = event.clientX - state.startX;
     const absDx = Math.abs(dx);
@@ -3817,6 +3816,7 @@
 
     if (state.mode === "playing" && pointerState.size === 1 && absDx > SCROLL_THRESHOLD && absDx > absDy * 1.5) {
       state.mode = "scrolling";
+      stopGuzhengTremolo(state);
       const midi = pointerMidi.get(event.pointerId);
       if (midi !== undefined) {
         pointerMidi.delete(event.pointerId);
@@ -3830,7 +3830,15 @@
     }
 
     const midi = getMidiAtPoint(event.clientX, event.clientY, state.scroll);
-    if (midi === null) return;
+    if (midi === null) {
+      if (currentInstrument().id === "guzheng") {
+        stopGuzhengTremolo(state);
+        const previous = pointerMidi.get(event.pointerId);
+        pointerMidi.delete(event.pointerId);
+        if (previous !== undefined) stopNote(previous, state.scroll);
+      }
+      return;
+    }
 
     const previous = pointerMidi.get(event.pointerId);
     if (midi !== previous) {
@@ -3838,10 +3846,12 @@
       if (previous !== undefined) stopNote(previous, state.scroll);
       playNote(midi, state.scroll === upperScroll ? "upper" : "lower");
       pointerMidi.set(event.pointerId, midi);
+      startGuzhengTremolo(event.pointerId, state);
     }
   }
 
   function onPointerUp(event) {
+    stopGuzhengTremolo(pointerState.get(event.pointerId));
     const midi = pointerMidi.get(event.pointerId);
     if (midi !== undefined) {
       pointerMidi.delete(event.pointerId);
@@ -3851,6 +3861,7 @@
   }
 
   function releaseHeldNotes() {
+    pointerState.forEach(stopGuzhengTremolo);
     const held = [...pointerMidi].map(([id, midi]) => ({ midi, scroll: pointerState.get(id)?.scroll }));
     pointerMidi.clear();
     pointerState.clear();
@@ -3859,6 +3870,7 @@
   }
 
   function onBeforeUnload() {
+    pointerState.forEach(stopGuzhengTremolo);
     noteHighlightAnimations.forEach((animation) => animation.cancel());
     noteHighlightAnimations.clear();
     oscMap.forEach(stopOscillators);
@@ -3959,6 +3971,7 @@
     updateArrangementButton();
   });
   document.getElementById("swap-chord-layout").addEventListener("click", (event) => {
+    releaseHeldNotes();
     chordLayout = (chordLayout + 1) % 3;
     saveKeyboardLayout();
     app.classList.toggle("chords-below", chordLayout === 1);
@@ -3968,6 +3981,7 @@
   });
   languageButton.addEventListener("click", (event) => {
     event.stopPropagation();
+    releaseHeldNotes();
     if (keyboardMode === 2 || (keyboardMode + 1) % 3 === 2) stopAccompaniment();
     keyboardMode = (keyboardMode + 1) % 3;
     saveKeyboardLayout();
