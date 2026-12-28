@@ -959,11 +959,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261226-cache-v70"></script>
-<script src="./guzheng-synth.js?v=20261226-cache-v70"></script>
+<script src="./piano-sampler.js?v=20261228-cache-v71"></script>
+<script src="./guzheng-synth.js?v=20261228-cache-v71"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261226-cache-v70";
+  const APP_VERSION = "20261228-cache-v71";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -2154,6 +2154,7 @@
 
   function resetAudioContext() {
     pointerState.forEach(stopGuzhengTremolo);
+    pointerState.forEach(releaseGuzhengPitchBend);
     window.clearTimeout(audioRebuildTimer);
     audioRebuildTimer = null;
     stopAccompaniment();
@@ -2558,7 +2559,7 @@
         }, (voice.endTime - t + 0.1) * 1000);
         oscMap.set(voiceKey, entry);
         markActive(midi, true, source);
-        return;
+        return voice;
       }
     }
     if (currentInstrument().id === "piano" && pianoSampler) {
@@ -2625,6 +2626,17 @@
       document.querySelectorAll('[data-midi="' + midi + '"]').forEach((keyEl) => {
         fadeKalimbaHighlight(keyEl, () => keyEl.classList.remove("active"));
       });
+    }
+    if (instrument.id === "guzheng") {
+      const voiceContext = audioCtx;
+      return {
+        get ended() { return voiceContext.state === "closed" || voiceContext.currentTime >= t + instrument.decay; },
+        setPitchBend(semitones, relaxing = false) {
+          if (voiceContext.state === "closed" || !Number.isFinite(semitones)) return;
+          const cents = Math.max(-2, Math.min(2, semitones)) * 100;
+          oscs.forEach((osc) => osc.detune.setTargetAtTime(cents, voiceContext.currentTime, relaxing ? 0.045 : 0.018));
+        },
+      };
     }
   }
 
@@ -2868,6 +2880,7 @@
 
   function setInstrument(instrumentId) {
     pointerState.forEach(stopGuzhengTremolo);
+    pointerState.forEach(releaseGuzhengPitchBend);
     selectedInstrument = instrumentId;
     const instrument = currentInstrument();
     saveInstrument(instrument.id);
@@ -3738,13 +3751,15 @@
       tremoloTimer: null,
       hitMidi: null,
       pan: null,
+      pitchBending: false,
+      guzhengVoices: [],
     };
     pointerState.set(event.pointerId, state);
     const midi = getMidiAtPoint(event.clientX, event.clientY, scroll);
     state.hitMidi = midi;
     if (midi !== null) {
       pointerMidi.set(event.pointerId, midi);
-      playNote(midi, scroll === upperScroll ? "upper" : "lower");
+      playPointerNote(event.pointerId, state);
       startGuzhengTremolo(event.pointerId, state);
     }
     prepareKeyboardPan(scroll);
@@ -3752,6 +3767,7 @@
 
   function releasePointerNote(pointerId, state) {
     stopGuzhengTremolo(state);
+    releaseGuzhengPitchBend(state);
     const midi = pointerMidi.get(pointerId);
     pointerMidi.delete(pointerId);
     if (midi !== undefined) stopNote(midi, state?.scroll);
@@ -3819,9 +3835,57 @@
       releasePointerNote(pointerId, state);
       if (midi === null || skipGuzhengGlissandoNote(midi)) continue;
       pointerMidi.set(pointerId, midi);
-      playNote(midi, state.scroll === upperScroll ? "upper" : "lower");
+      playPointerNote(pointerId, state);
     }
     if (changed) startGuzhengTremolo(pointerId, state);
+  }
+
+  function playPointerNote(pointerId, state, tremolo = false) {
+    const midi = pointerMidi.get(pointerId);
+    if (midi === undefined) return;
+    const source = state.scroll === upperScroll ? "upper" : "lower";
+    const voice = tremolo ? playNote(midi, source, true) : playNote(midi, source);
+    if (!tremolo) {
+      state.bendOriginX = state.x;
+      state.bendOriginY = state.y;
+    }
+    if (voice?.setPitchBend) {
+      // Keep each finger's overlapping strokes separate from the other row and accompaniment.
+      state.guzhengVoices = state.guzhengVoices.filter((item) => !item.ended).slice(-31);
+      state.guzhengVoices.push(voice);
+    }
+  }
+
+  function releaseGuzhengPitchBend(state) {
+    if (!state) return;
+    if (state.pitchBending) state.guzhengVoices.forEach((voice) => voice.setPitchBend(0, true));
+    state.guzhengVoices = [];
+    state.pitchBending = false;
+  }
+
+  function updateGuzhengPitchBend(pointerId, state, fromX, fromY) {
+    if (currentInstrument().id !== "guzheng" || !pointerMidi.has(pointerId)) return false;
+    const dx = state.x - state.bendOriginX;
+    const dy = state.bendOriginY - state.y;
+    if (!state.pitchBending) {
+      if (Math.abs(dy) <= Math.abs(dx) * 1.25) return false;
+      // Small vertical jitter must not switch between a black key and the white key below it.
+      if (Math.abs(dy) <= 8) return true;
+      state.pitchBending = true;
+      state.bendPivotX = state.x;
+      state.bendSpan = Math.max(48, Math.min(96, state.scroll.getBoundingClientRect().height * 0.45));
+      stopGuzhengTremolo(state);
+    } else if (Math.abs(state.x - state.bendPivotX) > 20 && Math.abs(state.x - fromX) > Math.abs(state.y - fromY) * 1.5) {
+      state.guzhengVoices.forEach((voice) => voice.setPitchBend(0, true));
+      state.pitchBending = false;
+      state.bendOriginX = state.x;
+      state.bendOriginY = state.y;
+      startGuzhengTremolo(pointerId, state);
+      return false;
+    }
+    const semitones = Math.max(-2, Math.min(2, Math.sign(dy) * Math.max(0, Math.abs(dy) - 8) * 2 / state.bendSpan));
+    state.guzhengVoices.forEach((voice) => voice.setPitchBend(semitones));
+    return true;
   }
 
   function stopGuzhengTremolo(state) {
@@ -3846,7 +3910,7 @@
       if (state.tremoloSession !== session) return;
       state.tremoloTimer = null;
       if (pointerState.get(pointerId) !== state || state.mode !== "playing" || currentInstrument().id !== "guzheng" || !pointerMidi.has(pointerId)) return;
-      playNote(pointerMidi.get(pointerId), state.scroll === upperScroll ? "upper" : "lower", true);
+      playPointerNote(pointerId, state, true);
       if (pointerState.get(pointerId) !== state || state.tremoloSession !== session) return;
       const interval = guzhengTremoloInterval();
       nextStrike += interval;
@@ -3866,6 +3930,7 @@
     state.x = event.clientX;
     state.y = event.clientY;
     if (updateKeyboardPan(state) || state.mode !== "playing") return;
+    if (updateGuzhengPitchBend(event.pointerId, state, fromX, fromY)) return;
     playGlissandoSegment(event.pointerId, state, fromX, fromY);
   }
 
@@ -3878,6 +3943,7 @@
 
   function releaseHeldNotes() {
     pointerState.forEach(stopGuzhengTremolo);
+    pointerState.forEach(releaseGuzhengPitchBend);
     const held = [...pointerMidi].map(([id, midi]) => ({ midi, scroll: pointerState.get(id)?.scroll }));
     pointerMidi.clear();
     pointerState.clear();

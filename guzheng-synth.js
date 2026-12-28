@@ -131,6 +131,12 @@
       const voice = {
         startTime: start,
         get endTime() { return endTime; },
+        get ended() { return stopped || context.currentTime >= endTime; },
+        setPitchBend: (semitones, relaxing = false) => {
+          if (stopped || !Number.isFinite(semitones)) return;
+          const cents = Math.max(-2, Math.min(2, semitones)) * 100;
+          source.detune.setTargetAtTime(cents, context.currentTime, relaxing ? 0.045 : 0.018);
+        },
         stop: (at = context.currentTime) => {
           if (stopped) return;
           stopped = true;
