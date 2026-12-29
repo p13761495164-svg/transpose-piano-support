@@ -100,7 +100,7 @@
       return this.warming;
     }
 
-    play(midi, when, tremolo = false) {
+    play(midi, when, tremolo = false, pitchBend = 0) {
       const context = this.context;
       if (!context || context.state === "closed") return null;
       const preferred = nearest(midi);
@@ -111,13 +111,16 @@
       const buffer = this.buffers.get(sample.midi);
       const rate = Math.pow(2, (midi - sample.midi - sample.cents / 100) / 12);
       const start = Math.max(context.currentTime, when);
-      const duration = Math.min(buffer.duration / rate, 8);
-      const capped = duration < buffer.duration / rate;
+      // A downward bend slows the sample; leave room for its full tail, within the same eight-second cap.
+      const longestTail = buffer.duration / rate * Math.pow(2, 3 / 12);
+      const duration = Math.min(longestTail, 8);
+      const capped = duration < longestTail;
       const strength = tremolo ? (++this.stroke % 2 ? 0.7 : 0.77) : 1;
       const source = context.createBufferSource();
       const gain = context.createGain();
       source.buffer = buffer;
       source.playbackRate.value = rate;
+      source.detune.value = Math.max(-3, Math.min(3, Number(pitchBend) || 0)) * 100;
       gain.gain.setValueAtTime(strength, start);
       // Only very low transpositions need an extra tail cap; original attacks stay untouched.
       if (capped) {
@@ -136,6 +139,14 @@
           if (stopped || !Number.isFinite(semitones)) return;
           const cents = Math.max(-3, Math.min(3, semitones)) * 100;
           source.detune.setTargetAtTime(cents, context.currentTime, relaxing ? 0.045 : 0.018);
+        },
+        holdPitchBend: () => {
+          if (stopped) return;
+          const pitch = source.detune;
+          const time = context.currentTime;
+          const cents = pitch.value;
+          pitch.cancelScheduledValues(time);
+          pitch.setValueAtTime(cents, time);
         },
         stop: (at = context.currentTime) => {
           if (stopped) return;

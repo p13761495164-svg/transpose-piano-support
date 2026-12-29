@@ -959,11 +959,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261228-cache-v72"></script>
-<script src="./guzheng-synth.js?v=20261228-cache-v72"></script>
+<script src="./piano-sampler.js?v=20261229-cache-v73"></script>
+<script src="./guzheng-synth.js?v=20261229-cache-v73"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261228-cache-v72";
+  const APP_VERSION = "20261229-cache-v73";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -2517,7 +2517,7 @@
     oscs.push(lfo);
   }
 
-  function playNote(midi, source = "lower", tremolo = false) {
+  function playNote(midi, source = "lower", tremolo = false, pitchBend = 0) {
     ensureAudioForPlayback();
     const selected = currentInstrument();
     const sustained = isSustainedInstrument(selected);
@@ -2549,7 +2549,7 @@
     const t = audioCtx.currentTime;
     const recordedNote = recordMidiNote(midi, t, tremolo ? 0.18 : currentMidiDuration(), 0, tremolo ? 76 : 96);
     if (selected.id === "guzheng" && guzhengSynth) {
-      const voice = guzhengSynth.play(midi, t, tremolo);
+      const voice = guzhengSynth.play(midi, t, tremolo, pitchBend);
       if (voice) {
         const entry = { oscs: voice.oscs, tid: null, startedAt: t, recordedNote, instrumentId: "guzheng" };
         entry.tid = setTimeout(() => {
@@ -2597,6 +2597,7 @@
       partialGains.push(partialGain);
       osc.type = instrument.wave;
       osc.frequency.value = frequency * partial;
+      if (instrument.id === "guzheng") osc.detune.value = Math.max(-3, Math.min(3, Number(pitchBend) || 0)) * 100;
       shapeInstrumentPartial(partialGain, instrument, index, t);
       osc.connect(partialGain);
       partialGain.connect(master);
@@ -2635,6 +2636,15 @@
           if (voiceContext.state === "closed" || !Number.isFinite(semitones)) return;
           const cents = Math.max(-3, Math.min(3, semitones)) * 100;
           oscs.forEach((osc) => osc.detune.setTargetAtTime(cents, voiceContext.currentTime, relaxing ? 0.045 : 0.018));
+        },
+        holdPitchBend() {
+          if (voiceContext.state === "closed") return;
+          const time = voiceContext.currentTime;
+          oscs.forEach((osc) => {
+            const cents = osc.detune.value;
+            osc.detune.cancelScheduledValues(time);
+            osc.detune.setValueAtTime(cents, time);
+          });
         },
       };
     }
@@ -3752,6 +3762,8 @@
       hitMidi: null,
       pan: null,
       pitchBending: false,
+      pitchSemitones: 0,
+      bendBase: 0,
       guzhengVoices: [],
     };
     pointerState.set(event.pointerId, state);
@@ -3760,7 +3772,6 @@
     if (midi !== null) {
       pointerMidi.set(event.pointerId, midi);
       playPointerNote(event.pointerId, state);
-      startGuzhengTremolo(event.pointerId, state);
     }
     prepareKeyboardPan(scroll);
   }
@@ -3823,7 +3834,6 @@
       top: keyTop(),
       blackKeyHeight: state.scroll.querySelector(".black-key").getBoundingClientRect().height,
     };
-    let changed = false;
     for (let step = 1; step <= steps; step += 1) {
       if (pointerState.get(pointerId) !== state) return;
       const x = fromX + (state.x - fromX) * step / steps;
@@ -3831,20 +3841,18 @@
       const midi = getMidiAtPoint(x, y, state.scroll, geometry);
       if (midi === state.hitMidi) continue;
       state.hitMidi = midi;
-      changed = true;
       releasePointerNote(pointerId, state);
       if (midi === null || skipGuzhengGlissandoNote(midi)) continue;
       pointerMidi.set(pointerId, midi);
       playPointerNote(pointerId, state);
     }
-    if (changed) startGuzhengTremolo(pointerId, state);
   }
 
   function playPointerNote(pointerId, state, tremolo = false) {
     const midi = pointerMidi.get(pointerId);
     if (midi === undefined) return;
     const source = state.scroll === upperScroll ? "upper" : "lower";
-    const voice = tremolo ? playNote(midi, source, true) : playNote(midi, source);
+    const voice = tremolo ? playNote(midi, source, true, state.pitchSemitones) : playNote(midi, source);
     if (!tremolo) {
       state.bendOriginX = state.x;
       state.bendOriginY = state.y;
@@ -3858,9 +3866,12 @@
 
   function releaseGuzhengPitchBend(state) {
     if (!state) return;
-    if (state.pitchBending) state.guzhengVoices.forEach((voice) => voice.setPitchBend(0, true));
+    // Freeze the audible bend without muting the sample's natural release tail.
+    state.guzhengVoices?.forEach((voice) => voice.holdPitchBend?.());
     state.guzhengVoices = [];
     state.pitchBending = false;
+    state.pitchSemitones = 0;
+    state.bendBase = 0;
   }
 
   function updateGuzhengPitchBend(pointerId, state, fromX, fromY) {
@@ -3876,15 +3887,32 @@
       state.bendSpan = Math.max(48, Math.min(96, state.scroll.getBoundingClientRect().height * 0.45));
       stopGuzhengTremolo(state);
     } else if (Math.abs(state.x - state.bendPivotX) > 20 && Math.abs(state.x - fromX) > Math.abs(state.y - fromY) * 1.5) {
-      state.guzhengVoices.forEach((voice) => voice.setPitchBend(0, true));
       state.pitchBending = false;
       state.bendOriginX = state.x;
       state.bendOriginY = state.y;
-      startGuzhengTremolo(pointerId, state);
+      state.bendBase = state.pitchSemitones;
+      state.tremoloGesture = true;
       return false;
     }
-    const semitones = Math.max(-3, Math.min(3, Math.sign(dy) * Math.max(0, Math.abs(dy) - 8) * 3 / state.bendSpan));
+    const semitones = Math.max(-3, Math.min(3, state.bendBase + Math.sign(dy) * Math.max(0, Math.abs(dy) - 8) * 3 / state.bendSpan));
+    state.pitchSemitones = semitones;
     state.guzhengVoices.forEach((voice) => voice.setPitchBend(semitones));
+    return true;
+  }
+
+  function updateGuzhengTremolo(pointerId, state, fromX, fromY) {
+    if (currentInstrument().id !== "guzheng" || !pointerMidi.has(pointerId)) return false;
+    const dx = state.x - state.bendOriginX;
+    const dy = state.y - state.bendOriginY;
+    // A guzheng contact owns its original string; horizontal motion never crosses to nearby keys.
+    if (!state.tremoloGesture && (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy) * 1.25)) return true;
+    if (Math.abs(state.x - fromX) < 1 || Math.abs(state.x - fromX) <= Math.abs(state.y - fromY)) return true;
+    state.tremoloGesture = true;
+    state.lastTremoloMotion = performance.now();
+    state.bendOriginX = state.x;
+    state.bendOriginY = state.y;
+    state.bendBase = state.pitchSemitones;
+    if (!state.tremoloSession) startGuzhengTremolo(pointerId, state);
     return true;
   }
 
@@ -3893,6 +3921,7 @@
     clearTimeout(state.tremoloTimer);
     state.tremoloTimer = null;
     state.tremoloSession = null;
+    state.tremoloGesture = false;
   }
 
   function guzhengTremoloInterval() {
@@ -3901,15 +3930,18 @@
   }
 
   function startGuzhengTremolo(pointerId, state) {
-    stopGuzhengTremolo(state);
     if (currentInstrument().id !== "guzheng" || !pointerMidi.has(pointerId)) return;
     const session = {};
     state.tremoloSession = session;
-    let nextStrike = performance.now() + guzhengTremoloInterval() * 2;
+    let nextStrike = performance.now();
     const repeat = () => {
       if (state.tremoloSession !== session) return;
       state.tremoloTimer = null;
-      if (pointerState.get(pointerId) !== state || state.mode !== "playing" || currentInstrument().id !== "guzheng" || !pointerMidi.has(pointerId)) return;
+      const idleLimit = Math.max(80, Math.min(180, guzhengTremoloInterval() * 1.25));
+      if (pointerState.get(pointerId) !== state || state.mode !== "playing" || currentInstrument().id !== "guzheng" || !pointerMidi.has(pointerId) || performance.now() - state.lastTremoloMotion > idleLimit) {
+        stopGuzhengTremolo(state);
+        return;
+      }
       playPointerNote(pointerId, state, true);
       if (pointerState.get(pointerId) !== state || state.tremoloSession !== session) return;
       const interval = guzhengTremoloInterval();
@@ -3919,7 +3951,7 @@
       if (nextStrike <= now) nextStrike += (Math.floor((now - nextStrike) / interval) + 1) * interval;
       state.tremoloTimer = setTimeout(repeat, Math.max(0, nextStrike - now));
     };
-    state.tremoloTimer = setTimeout(repeat, Math.max(0, nextStrike - performance.now()));
+    repeat();
   }
 
   function onPointerMove(event) {
@@ -3931,6 +3963,7 @@
     state.y = event.clientY;
     if (updateKeyboardPan(state) || state.mode !== "playing") return;
     if (updateGuzhengPitchBend(event.pointerId, state, fromX, fromY)) return;
+    if (updateGuzhengTremolo(event.pointerId, state, fromX, fromY)) return;
     playGlissandoSegment(event.pointerId, state, fromX, fromY);
   }
 
