@@ -74,6 +74,9 @@
   #guzheng-tremolo-button { flex: 0 0 auto; align-self: center; display: flex; align-items: center; justify-content: center; gap: 6px; height: 36px; min-width: 40px; padding: 0 9px; border: 1.5px solid #d1d5db; border-radius: 6px; background: #fff; color: #111; font: inherit; font-size: 12px; font-weight: 600; touch-action: none; cursor: pointer; }
   #guzheng-tremolo-button[hidden] { display: none; }
   #guzheng-tremolo-button[aria-pressed="true"] { background: #245e9c; border-color: #245e9c; color: #fff; }
+  #guzheng-tremolo-button { position: relative; }
+  #guzheng-tremolo-button .tremolo-lock { display: none; position: absolute; top: -5px; right: -5px; width: 16px; height: 16px; padding: 2px; border-radius: 3px; background: #fff; color: #245e9c; box-shadow: 0 0 0 1px #245e9c; }
+  #guzheng-tremolo-button[data-locked="true"] .tremolo-lock { display: block; }
   .bend-guide { position: fixed; z-index: 35; width: 64px; border: 1px solid #cbd2da; border-radius: 6px; background: #fffffff5; box-shadow: 0 2px 9px #0002; color: #4b5563; pointer-events: none; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .bend-guide::before { content: ""; position: absolute; left: 13px; top: 14px; bottom: 14px; width: 1px; background: #a5adb7; }
   .bend-tick { position: absolute; left: 8px; right: 5px; height: 22px; display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; transform: translateY(-50%); border-radius: 3px; }
@@ -878,11 +881,12 @@
     <symbol id="layout-icon-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="layout-icon-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
     <symbol id="tremolo-icon" viewBox="0 0 24 24"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></symbol>
+    <symbol id="tremolo-lock-icon" viewBox="0 0 24 24"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></symbol>
   </defs>
 </svg>
 <div id="app">
   <div id="topbar">
-    <button id="guzheng-tremolo-button" type="button" aria-label="按住摇指" title="按住摇指" aria-pressed="false" hidden><svg class="layout-icon" aria-hidden="true"><use href="#tremolo-icon"></use></svg><span>摇指</span></button>
+    <button id="guzheng-tremolo-button" type="button" aria-label="按住摇指，双击保持" title="按住摇指，双击保持" aria-pressed="false" hidden><svg class="layout-icon" aria-hidden="true"><use href="#tremolo-icon"></use></svg><span>摇指</span><svg class="layout-icon tremolo-lock" aria-hidden="true"><use href="#tremolo-lock-icon"></use></svg></button>
     <button id="arrangement-button" type="button" aria-label="伴奏风格" hidden></button>
     <div id="key-selector">
       <select id="key-select" aria-label="选择调号"></select>
@@ -1029,11 +1033,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261229-cache-v78"></script>
-<script src="./guzheng-synth.js?v=20261229-cache-v78"></script>
+<script src="./piano-sampler.js?v=20261229-cache-v79"></script>
+<script src="./guzheng-synth.js?v=20261229-cache-v79"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261229-cache-v78";
+  const APP_VERSION = "20261229-cache-v79";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -1474,7 +1478,11 @@
   const pointerState = new Map();
   const guzhengTremoloButton = document.getElementById("guzheng-tremolo-button");
   const guzhengTremoloPointers = new Set();
+  const guzhengTremoloContacts = new Map();
   let guzhengTremoloKeyHeld = false;
+  let guzhengTremoloKeyPress = null;
+  let guzhengTremoloLocked = false;
+  let guzhengTremoloLastTap = null;
   let audioRecoveryTimer = null;
   let audioRebuildTimer = null;
   const INSTRUMENT_STORAGE_KEY = "transpose-piano-instrument";
@@ -3936,6 +3944,7 @@
 
   function onPointerDown(event) {
     event.preventDefault();
+    guzhengTremoloLastTap = null;
     const scroll = event.currentTarget;
     scroll.setPointerCapture(event.pointerId);
 
@@ -4175,24 +4184,25 @@
   }
 
   function guzhengTremoloButtonHeld() {
-    return currentInstrument().id === "guzheng" && (guzhengTremoloPointers.size > 0 || guzhengTremoloKeyHeld);
+    return currentInstrument().id === "guzheng" && (guzhengTremoloLocked || guzhengTremoloPointers.size > 0 || guzhengTremoloKeyHeld);
   }
 
   function updateGuzhengTremoloButton() {
     const labels = {
-      zh: ["摇指", "按住摇指，再长按琴键"],
-      en: ["Tremolo", "Hold for tremolo, then hold a piano key"],
-      ja: ["トレモロ", "押したまま鍵盤を長押ししてトレモロ"],
-      ko: ["트레몰로", "누른 상태에서 건반을 길게 누르면 트레몰로"],
-      es: ["Trémolo", "Mantén pulsado y después mantén una tecla"],
+      zh: ["摇指", "按住摇指，双击保持", "摇指已保持，单击取消保持"],
+      en: ["Tremolo", "Hold for tremolo; double-tap to lock", "Tremolo locked; tap to unlock"],
+      ja: ["トレモロ", "長押しでトレモロ、ダブルタップで固定", "トレモロ固定中。タップで解除"],
+      ko: ["트레몰로", "누르면 트레몰로, 두 번 탭하면 고정", "트레몰로 고정됨. 탭하여 해제"],
+      es: ["Trémolo", "Mantén para trémolo; toca dos veces para fijar", "Trémolo fijo; toca para desactivar"],
     };
     const label = labels[selectedLanguage] || labels.en;
     const enabled = currentInstrument().id === "guzheng";
     guzhengTremoloButton.hidden = !enabled;
     guzhengTremoloButton.querySelector("span").textContent = label[0];
-    guzhengTremoloButton.title = label[1];
-    guzhengTremoloButton.setAttribute("aria-label", label[1]);
+    guzhengTremoloButton.title = label[guzhengTremoloLocked ? 2 : 1];
+    guzhengTremoloButton.setAttribute("aria-label", guzhengTremoloButton.title);
     guzhengTremoloButton.setAttribute("aria-pressed", String(guzhengTremoloButtonHeld()));
+    guzhengTremoloButton.dataset.locked = String(guzhengTremoloLocked);
     app.classList.toggle("guzheng-mode", enabled);
   }
 
@@ -4206,20 +4216,87 @@
 
   function resetGuzhengTremoloButton() {
     guzhengTremoloPointers.clear();
+    guzhengTremoloContacts.clear();
     guzhengTremoloKeyHeld = false;
+    guzhengTremoloKeyPress = null;
+    guzhengTremoloLocked = false;
+    guzhengTremoloLastTap = null;
     syncGuzhengTremoloButton();
+  }
+
+  function registerGuzhengTremoloTap(source, x, y) {
+    const now = performance.now();
+    const previous = guzhengTremoloLastTap;
+    if (previous && previous.source === source && now - previous.time <= 350 && Math.hypot(x - previous.x, y - previous.y) <= 24) {
+      guzhengTremoloLocked = true;
+      guzhengTremoloLastTap = null;
+    } else {
+      guzhengTremoloLastTap = { source, x, y, time: now };
+    }
   }
 
   function onGuzhengTremoloButtonDown(event) {
     if (currentInstrument().id !== "guzheng" || event.button > 0) return;
     event.preventDefault();
     guzhengTremoloButton.setPointerCapture(event.pointerId);
-    guzhengTremoloPointers.add(event.pointerId);
+    const contact = { startedAt: performance.now(), x: event.clientX, y: event.clientY, tapEligible: guzhengTremoloContacts.size === 0 && !guzhengTremoloKeyPress, unlocking: guzhengTremoloLocked };
+    if (!contact.tapEligible) {
+      guzhengTremoloContacts.forEach((member) => { member.tapEligible = false; });
+      guzhengTremoloLastTap = null;
+    }
+    guzhengTremoloContacts.set(event.pointerId, contact);
+    if (contact.unlocking) {
+      // The unlocking tap must not reactivate momentary tremolo while still pressed.
+      guzhengTremoloLocked = false;
+      guzhengTremoloLastTap = null;
+    } else guzhengTremoloPointers.add(event.pointerId);
     syncGuzhengTremoloButton();
   }
 
+  function onGuzhengTremoloButtonMove(event) {
+    const contact = guzhengTremoloContacts.get(event.pointerId);
+    if (contact && Math.hypot(event.clientX - contact.x, event.clientY - contact.y) > 12) contact.tapEligible = false;
+  }
+
   function onGuzhengTremoloButtonUp(event) {
+    const contact = guzhengTremoloContacts.get(event.pointerId);
+    if (!contact) return;
+    guzhengTremoloContacts.delete(event.pointerId);
     guzhengTremoloPointers.delete(event.pointerId);
+    if ((!event.type || event.type === "pointerup") && !contact.unlocking && contact.tapEligible && performance.now() - contact.startedAt <= 300 && Math.hypot(event.clientX - contact.x, event.clientY - contact.y) <= 12) {
+      registerGuzhengTremoloTap(event.pointerType || "pointer", event.clientX, event.clientY);
+    } else guzhengTremoloLastTap = null;
+    syncGuzhengTremoloButton();
+  }
+
+  function onGuzhengTremoloKeyDown(event) {
+    if (![" ", "Enter"].includes(event.key) || currentInstrument().id !== "guzheng") return;
+    event.preventDefault();
+    if (event.repeat || guzhengTremoloKeyPress) return;
+    guzhengTremoloKeyPress = { key: event.key, startedAt: performance.now(), unlocking: guzhengTremoloLocked };
+    if (guzhengTremoloLocked) {
+      guzhengTremoloLocked = false;
+      guzhengTremoloLastTap = null;
+    } else guzhengTremoloKeyHeld = true;
+    syncGuzhengTremoloButton();
+  }
+
+  function onGuzhengTremoloKeyUp(event) {
+    const press = guzhengTremoloKeyPress;
+    if (!press || event.key !== press.key) return;
+    event.preventDefault();
+    guzhengTremoloKeyPress = null;
+    guzhengTremoloKeyHeld = false;
+    if (!press.unlocking && guzhengTremoloContacts.size === 0 && performance.now() - press.startedAt <= 300) registerGuzhengTremoloTap("keyboard:" + event.key, 0, 0);
+    else guzhengTremoloLastTap = null;
+    syncGuzhengTremoloButton();
+  }
+
+  function onGuzhengTremoloButtonClick(event) {
+    // Assistive-technology activation has no pointer sequence or click count.
+    if (event.detail !== 0 || currentInstrument().id !== "guzheng") return;
+    guzhengTremoloLocked = !guzhengTremoloLocked;
+    guzhengTremoloLastTap = null;
     syncGuzhengTremoloButton();
   }
 
@@ -4609,24 +4686,17 @@
     }
   });
   guzhengTremoloButton.addEventListener("pointerdown", onGuzhengTremoloButtonDown);
+  guzhengTremoloButton.addEventListener("pointermove", onGuzhengTremoloButtonMove);
   ["pointerup", "pointercancel", "lostpointercapture"].forEach((eventName) => {
     guzhengTremoloButton.addEventListener(eventName, onGuzhengTremoloButtonUp);
   });
-  guzhengTremoloButton.addEventListener("keydown", (event) => {
-    if (![" ", "Enter"].includes(event.key) || currentInstrument().id !== "guzheng") return;
-    event.preventDefault();
-    if (event.repeat) return;
-    guzhengTremoloKeyHeld = true;
-    syncGuzhengTremoloButton();
-  });
-  guzhengTremoloButton.addEventListener("keyup", (event) => {
-    if (![" ", "Enter"].includes(event.key)) return;
-    event.preventDefault();
-    guzhengTremoloKeyHeld = false;
-    syncGuzhengTremoloButton();
-  });
+  guzhengTremoloButton.addEventListener("keydown", onGuzhengTremoloKeyDown);
+  guzhengTremoloButton.addEventListener("keyup", onGuzhengTremoloKeyUp);
+  guzhengTremoloButton.addEventListener("click", onGuzhengTremoloButtonClick);
   guzhengTremoloButton.addEventListener("blur", () => {
     guzhengTremoloKeyHeld = false;
+    guzhengTremoloKeyPress = null;
+    guzhengTremoloLastTap = null;
     syncGuzhengTremoloButton();
   });
   guzhengTremoloButton.addEventListener("contextmenu", (event) => event.preventDefault());
