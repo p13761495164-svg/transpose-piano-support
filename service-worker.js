@@ -1,10 +1,11 @@
-const CACHE_NAME = "transpose-piano-pwa-v74";
+const CACHE_NAME = "transpose-piano-pwa-v75";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./piano.html",
-  "./piano-sampler.js?v=20261229-cache-v74",
-  "./guzheng-synth.js?v=20261229-cache-v74",
+  "./piano-sampler.js?v=20261229-cache-v75",
+  "./guzheng-synth.js?v=20261229-cache-v75",
+  "./assets/lucide-LICENSE.txt",
   ...[62, 64, 66, 69, 71, 74, 76, 78, 81].map(midi => "./assets/guzheng/v1/" + midi + ".wav"),
   "./assets/piano/NOTICE.txt",
   "./manifest.webmanifest",

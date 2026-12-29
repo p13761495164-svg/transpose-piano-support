@@ -190,6 +190,24 @@
   }
 
   #tone-button { max-width: none; }
+  #language-button { display: flex; align-items: center; gap: 6px; max-width: none; padding-inline: 9px; }
+  .layout-icon { width: 22px; height: 22px; flex: 0 0 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  #language-button .layout-chevron { width: 12px; height: 12px; flex-basis: 12px; }
+  #language-button .layout-name { max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+  .layout-option { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 5px; background: #fff; color: #222; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+  .layout-option .layout-name { flex: 1; }
+  .layout-option .layout-check { width: 16px; height: 16px; flex-basis: 16px; visibility: hidden; }
+  .layout-option[aria-checked="true"] { background: #edf3fa; color: #245e9c; }
+  .layout-option[aria-checked="true"] .layout-check { visibility: visible; }
+  .layout-option:hover { background: #f2f4f6; }
+  .layout-option:focus-visible { outline: 2px solid #237ad4; outline-offset: -2px; }
+  @media (max-width: 420px) {
+    #language-button .layout-name { display: none; }
+    #tone-button { max-width: 130px; }
+  }
+  @media (orientation: landscape) and (max-width: 900px) {
+    #language-button .layout-name { display: none; }
+  }
 
   #video-button {
     min-width: 42px;
@@ -259,7 +277,10 @@
   }
 
   #language-popover {
-    width: 118px;
+    position: fixed;
+    width: 228px;
+    max-width: calc(100vw - 16px);
+    right: auto;
   }
 
   #tools-popover {
@@ -792,6 +813,21 @@
   #app.dual-keyboard .black-key.active:not(.midi-playing) { background: var(--pressed-black); }
   #app.dual-keyboard .black-key.active:not(.midi-playing) .c-label { color: #fff; }
   #app.dual-keyboard .white-key.active:not(.midi-playing) .c-label:not(.central) { color: #374151; }
+  #app.chord-dual.chords-left #piano-area {
+    display: grid;
+    grid-template-columns: var(--chord-panel-width) minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 8px 0;
+    background: #f4f5f7;
+  }
+  #app.chord-dual.chords-left #chord-panel { position: relative; inset: auto; grid-column: 1; grid-row: 1 / -1; width: auto; min-width: 0; }
+  #app.chord-dual.chords-left #keyboard-scroll-upper { grid-column: 2; grid-row: 1; min-width: 0; }
+  #app.chord-dual.chords-left #keyboard-scroll { grid-column: 2; grid-row: 2; min-width: 0; clip-path: none; }
+  #app.chord-dual #swap-chord-layout { display: none; }
+  @media (orientation: portrait) and (max-width: 600px) {
+    #app.chord-dual.chords-left { --chord-panel-width: 126px; }
+    #app.chord-dual.chords-left #chord-panel { gap: 3px; padding-right: 6px; padding-left: 0; }
+  }
 </style>
 <style>
   #progression { display: none; align-items: center; gap: 8px; min-height: 32px; min-width: 0; width: 100%; overflow-x: hidden; }
@@ -806,12 +842,23 @@
   .saved-progression-fields input, .saved-progression-fields select, .saved-progression-fields button {
     min-width: 0; min-height: 40px; padding: 8px; border: 1px solid #d1d5db; border-radius: 4px; background: white; color: #111; font: inherit;
   }
-  #app .white-key.accompaniment-playing:not(.active):not(.midi-playing) { background: #93c5fd; }
-  #app .black-key.accompaniment-playing:not(.active):not(.midi-playing) { background: #2563eb; }
-  #app .black-key.accompaniment-playing:not(.active):not(.midi-playing) .c-label { color: white; }
+  #app .white-key:is(.accompaniment-playing, .manual-chord-playing):not(.active):not(.midi-playing) { background: #93c5fd; }
+  #app .black-key:is(.accompaniment-playing, .manual-chord-playing):not(.active):not(.midi-playing) { background: #2563eb; }
+  #app .black-key:is(.accompaniment-playing, .manual-chord-playing):not(.active):not(.midi-playing) .c-label { color: white; }
 </style>
 </head>
 <body>
+<!-- Lucide icons, ISC/MIT licenses: assets/lucide-LICENSE.txt -->
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute;overflow:hidden">
+  <defs>
+    <symbol id="layout-icon-single" viewBox="0 0 24 24"><path d="M10 13v4M14 13v4M18 13v4M2 13h20M22 11.5A3.5 3.5 0 0 0 18.5 8a3.52 3.52 0 0 1-3.173-2A7 7 0 0 0 2 9v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2zM6 13v4"/></symbol>
+    <symbol id="layout-icon-dual" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 12h18"/></symbol>
+    <symbol id="layout-icon-chords" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></symbol>
+    <symbol id="layout-icon-chord-dual" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18M9 15h12"/></symbol>
+    <symbol id="layout-icon-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="layout-icon-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  </defs>
+</svg>
 <div id="app">
   <div id="topbar">
     <button id="arrangement-button" type="button" aria-label="伴奏风格" hidden></button>
@@ -820,7 +867,8 @@
       <div id="progression" role="list" aria-label="Accompaniment progression"></div>
     </div>
     <div id="language-control">
-      <button id="language-button" type="button">单层</button>
+      <button id="language-button" type="button" aria-haspopup="menu" aria-controls="language-popover" aria-expanded="false"></button>
+      <div id="language-popover" role="menu"></div>
     </div>
     <div id="tools-control">
       <button id="tools-button" type="button" title="功能" aria-label="功能">功能</button>
@@ -959,11 +1007,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261229-cache-v74"></script>
-<script src="./guzheng-synth.js?v=20261229-cache-v74"></script>
+<script src="./piano-sampler.js?v=20261229-cache-v75"></script>
+<script src="./guzheng-synth.js?v=20261229-cache-v75"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261229-cache-v74";
+  const APP_VERSION = "20261229-cache-v75";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -992,6 +1040,7 @@
   const keyboardInner = document.getElementById("keyboard-inner");
   const languageControl = document.getElementById("language-control");
   const languageButton = document.getElementById("language-button");
+  const languagePopover = document.getElementById("language-popover");
   const upperScroll = document.getElementById("keyboard-scroll-upper");
   const upperInner = document.getElementById("keyboard-inner-upper");
   let dualKeyboard = false;
@@ -1002,6 +1051,8 @@
   let manualChordBus = null;
   let manualChordTimer = null;
   const manualRecordTimers = new Set();
+  const manualHighlightTimers = new Set();
+  const manualHighlightCounts = new Map();
   let manualGeneration = 0;
   let manualStep = 0;
   let manualNextTime = 0;
@@ -2933,14 +2984,80 @@
     });
   }
 
+  function layoutIcon(name, extraClass = "") {
+    return '<svg class="layout-icon ' + extraClass + '" aria-hidden="true"><use href="#layout-icon-' + name + '"></use></svg>';
+  }
+
   function updateKeyboardButton() {
-    const labels = { en: ["Single", "Dual", "Chords"], zh: ["单层", "双层", "和弦"], ja: ["1段", "2段", "コード"], ko: ["1단", "2단", "코드"], es: ["Una", "Doble", "Acordes"] };
+    const labels = { en: ["Single", "Dual", "Chords + single", "Chords + dual"], zh: ["单层", "双层", "和弦＋单层", "和弦＋双层"], ja: ["1段", "2段", "コード＋1段", "コード＋2段"], ko: ["1단", "2단", "코드 + 1단", "코드 + 2단"], es: ["Una", "Doble", "Acordes + una", "Acordes + doble"] };
+    const titles = { en: "Keyboard layout", zh: "键盘布局", ja: "鍵盤レイアウト", ko: "건반 배치", es: "Disposición del teclado" };
     const names = labels[selectedLanguage] || labels.en;
-    languageButton.textContent = names[keyboardMode];
-    languageButton.title = names[keyboardMode] + " → " + names[(keyboardMode + 1) % 3];
+    const title = titles[selectedLanguage] || titles.en;
+    const icons = ["single", "dual", "chords", "chord-dual"];
+    languageButton.innerHTML = layoutIcon(icons[keyboardMode]) + '<span class="layout-name"></span>' + layoutIcon("chevron", "layout-chevron");
+    languageButton.querySelector(".layout-name").textContent = names[keyboardMode];
+    languageButton.title = title + ": " + names[keyboardMode];
     languageButton.setAttribute("aria-label", languageButton.title);
-    languageButton.removeAttribute("aria-pressed");
+    languagePopover.setAttribute("aria-label", title);
+    languagePopover.replaceChildren();
+    names.forEach((name, mode) => {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.className = "layout-option";
+      option.dataset.mode = String(mode);
+      option.setAttribute("role", "menuitemradio");
+      option.setAttribute("aria-checked", String(mode === keyboardMode));
+      option.tabIndex = mode === keyboardMode ? 0 : -1;
+      option.innerHTML = layoutIcon(icons[mode]) + '<span class="layout-name"></span>' + layoutIcon("check", "layout-check");
+      option.querySelector(".layout-name").textContent = name;
+      languagePopover.appendChild(option);
+    });
     renderChordButtons();
+  }
+
+  function closeKeyboardMenu(restoreFocus = false) {
+    languageControl.classList.remove("open");
+    languageButton.setAttribute("aria-expanded", "false");
+    if (restoreFocus) languageButton.focus();
+  }
+
+  function openKeyboardMenu() {
+    toneControl.classList.remove("open");
+    toolsControl.classList.remove("open");
+    languageControl.classList.add("open");
+    languageButton.setAttribute("aria-expanded", "true");
+    const rect = languageButton.getBoundingClientRect();
+    const width = Math.min(228, window.innerWidth - 16);
+    languagePopover.style.left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)) + "px";
+    languagePopover.style.top = rect.bottom + 6 + "px";
+    languagePopover.querySelector('[data-mode="' + keyboardMode + '"]').focus();
+  }
+
+  function applyKeyboardLayout() {
+    dualKeyboard = keyboardMode === 1 || keyboardMode === 3;
+    app.classList.toggle("dual-keyboard", dualKeyboard);
+    app.classList.toggle("chord-mode", keyboardMode >= 2);
+    app.classList.toggle("chord-dual", keyboardMode === 3);
+    app.classList.toggle("chords-below", keyboardMode === 2 && chordLayout === 1);
+    app.classList.toggle("chords-left", keyboardMode === 3 || (keyboardMode === 2 && chordLayout === 2));
+    const swap = document.getElementById("swap-chord-layout");
+    swap.hidden = keyboardMode === 3;
+    swap.setAttribute("aria-pressed", String(chordLayout !== 0));
+  }
+
+  function setKeyboardMode(mode) {
+    if (![0, 1, 2, 3].includes(mode)) return;
+    closeKeyboardMenu(true);
+    if (mode === keyboardMode) return;
+    releaseHeldNotes();
+    if (keyboardMode >= 2 || mode >= 2) stopAccompaniment();
+    keyboardMode = mode;
+    saveKeyboardLayout();
+    clearManualChordHighlights();
+    document.querySelectorAll(".accompaniment-playing").forEach((key) => key.classList.remove("accompaniment-playing"));
+    applyKeyboardLayout();
+    updateKeyboardButton();
+    requestAnimationFrame(scrollHighlightedRootToCenter);
   }
 
   function chordPadNotes(pad) {
@@ -3021,6 +3138,7 @@
       const firstRecordedNote = recordedNotes.length;
       const holdDuration = manualMode === "piano" ? (pointerId === null ? 0.18 : Infinity) : duration;
       const nodes = playScheduledNote(midi, time, duration, true, manualMode, holdDuration);
+      scheduleManualChordHighlight(midi, time, Math.min(duration * 0.5, 1.5));
       if (isRecording) {
         for (let i = firstRecordedNote; i < recordedNotes.length; i++) recordedNotes[i].manualGeneration = manualGeneration;
       }
@@ -3051,6 +3169,7 @@
   }
 
   function stopManualChord() {
+    clearManualChordHighlights();
     Array.from(chordButtons.querySelectorAll(".chord-pad")).forEach(cancelNoteHighlight);
     manualPianoPointers.clear();
     manualArpeggioChord = null;
@@ -3098,11 +3217,19 @@
         manualRecordTimers.add(timer);
       };
       const nodes = playPopDrums(time, manualStep, record, manualChordBus);
-      if (step === 0 || step === 3) nodes.push(...playBandTone(chord[0] - 12, time, beat * (step === 0 ? 1.3 : 0.4), "bass", 0.19, record, manualChordBus));
+      if (step === 0 || step === 3) {
+        const duration = beat * (step === 0 ? 1.3 : 0.4);
+        nodes.push(...playBandTone(chord[0] - 12, time, duration, "bass", 0.19, record, manualChordBus));
+        scheduleManualChordHighlight(chord[0] - 12, time, duration);
+      }
       const pitch = chord[(chord.length === 4 ? [0, 2, 1, 3] : [0, 2, 1, 2])[step]] + 12;
       nodes.push(...playBandTone(pitch, time, beat * 0.8, "keys", 0.09, record, manualChordBus));
+      scheduleManualChordHighlight(pitch, time, beat * 0.8);
       if (step === 0) {
-        chord.forEach((midi) => nodes.push(...playBandTone(midi + 12, time, beat * 1.8, "keys", 0.035, record, manualChordBus)));
+        chord.forEach((midi) => {
+          nodes.push(...playBandTone(midi + 12, time, beat * 1.8, "keys", 0.035, record, manualChordBus));
+          scheduleManualChordHighlight(midi + 12, time, beat * 1.8);
+        });
         nodes.push(...playBandStrings(chord, time, beat * 2, record, manualChordBus));
       }
       manualChordNodes = manualChordNodes.filter((entry) => entry.end > audioCtx.currentTime);
@@ -3324,14 +3451,43 @@
     accompanimentUiTimers.add(timer);
   }
 
+  function clearManualChordHighlights() {
+    manualHighlightTimers.forEach(clearTimeout);
+    manualHighlightTimers.clear();
+    manualHighlightCounts.forEach((count, key) => key.classList.remove("manual-chord-playing"));
+    manualHighlightCounts.clear();
+  }
+
+  function scheduleManualChordHighlight(midi, time, duration) {
+    if (keyboardMode !== 3) return;
+    const timer = setTimeout(() => {
+      if (!manualHighlightTimers.delete(timer) || keyboardMode !== 3) return;
+      const key = upperInner.querySelector('[data-midi="' + midi + '"]');
+      if (!key) return;
+      manualHighlightCounts.set(key, (manualHighlightCounts.get(key) || 0) + 1);
+      key.classList.add("manual-chord-playing");
+      // Overlapping strokes must not clear a newer highlight of the same pitch.
+      const endTimer = setTimeout(() => {
+        if (!manualHighlightTimers.delete(endTimer)) return;
+        const count = (manualHighlightCounts.get(key) || 1) - 1;
+        if (count > 0) manualHighlightCounts.set(key, count);
+        else {
+          manualHighlightCounts.delete(key);
+          key.classList.remove("manual-chord-playing");
+        }
+      }, Math.max(0, (time + duration - audioCtx.currentTime) * 1000));
+      manualHighlightTimers.add(endTimer);
+    }, Math.max(0, (time - audioCtx.currentTime) * 1000));
+    manualHighlightTimers.add(timer);
+  }
+
   function playAccompanimentNote(midi, time, duration, voice, level = 0.1, instrumentId = "kalimba") {
     const oscs = voice ? playBandTone(midi, time, duration, voice, level) : playScheduledNote(midi, time, duration, true, instrumentId);
-    if (keyboardMode !== 1) return oscs;
+    if (keyboardMode !== 1 && keyboardMode !== 3) return oscs;
     let key;
     scheduleAccompanimentUI(time, () => {
-      if (keyboardMode !== 1) return;
-      const inner = dualKeyboard ? upperInner : keyboardInner;
-      key = inner.querySelector('[data-midi="' + midi + '"]');
+      if (keyboardMode !== 1 && keyboardMode !== 3) return;
+      key = upperInner.querySelector('[data-midi="' + midi + '"]');
       if (key) key.classList.add("accompaniment-playing");
     });
     scheduleAccompanimentUI(time + duration * 0.9, () => {
@@ -4102,39 +4258,53 @@
   document.getElementById("arrangement-button").addEventListener("click", cycleArrangementStyle);
   keySelect.addEventListener("change", () => setKey(Number(keySelect.value)));
   document.getElementById("swap-chord-layout").addEventListener("click", (event) => {
+    if (keyboardMode === 3) return;
     releaseHeldNotes();
     chordLayout = (chordLayout + 1) % 3;
     saveKeyboardLayout();
-    app.classList.toggle("chords-below", chordLayout === 1);
-    app.classList.toggle("chords-left", chordLayout === 2);
-    event.currentTarget.setAttribute("aria-pressed", String(chordLayout !== 0));
+    applyKeyboardLayout();
     requestAnimationFrame(scrollHighlightedRootToCenter);
   });
   languageButton.addEventListener("click", (event) => {
     event.stopPropagation();
-    releaseHeldNotes();
-    if (keyboardMode === 2 || (keyboardMode + 1) % 3 === 2) stopAccompaniment();
-    keyboardMode = (keyboardMode + 1) % 3;
-    saveKeyboardLayout();
-    dualKeyboard = keyboardMode === 1;
-    document.querySelectorAll(".accompaniment-playing").forEach((key) => key.classList.remove("accompaniment-playing"));
-    app.classList.toggle("dual-keyboard", dualKeyboard);
-    app.classList.toggle("chord-mode", keyboardMode === 2);
-    updateKeyboardButton();
-    requestAnimationFrame(scrollHighlightedRootToCenter);
-    toneControl.classList.remove("open");
-    toolsControl.classList.remove("open");
+    if (languageControl.classList.contains("open")) closeKeyboardMenu();
+    else openKeyboardMenu();
+  });
+  languageButton.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      openKeyboardMenu();
+    }
+  });
+  languagePopover.addEventListener("click", (event) => {
+    const option = event.target.closest(".layout-option");
+    if (option) setKeyboardMode(Number(option.dataset.mode));
+  });
+  languagePopover.addEventListener("keydown", (event) => {
+    const options = [...languagePopover.querySelectorAll(".layout-option")];
+    const index = options.indexOf(document.activeElement);
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeKeyboardMenu(true);
+    } else if (event.key === "Tab") closeKeyboardMenu();
+    else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+      event.preventDefault();
+      const next = event.key === "Home" ? 0 : event.key === "End" ? options.length - 1 : (index + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
+      options.forEach((option, i) => { option.tabIndex = i === next ? 0 : -1; });
+      options[next].focus();
+    }
   });
   toolsButton.addEventListener("click", (event) => {
     event.stopPropagation();
     toolsControl.classList.toggle("open");
-    languageControl.classList.remove("open");
+    closeKeyboardMenu();
     toneControl.classList.remove("open");
   });
   toneButton.addEventListener("click", (event) => {
     event.stopPropagation();
     toneControl.classList.toggle("open");
-    languageControl.classList.remove("open");
+    closeKeyboardMenu();
     toolsControl.classList.remove("open");
   });
   menuToneSelect.addEventListener("change", () => setInstrument(menuToneSelect.value));
@@ -4236,7 +4406,7 @@
       toneControl.classList.remove("open");
     }
     if (!languageControl.contains(event.target)) {
-      languageControl.classList.remove("open");
+      closeKeyboardMenu();
     }
     if (!toolsControl.contains(event.target)) {
       toolsControl.classList.remove("open");
@@ -4255,6 +4425,7 @@
   });
   window.addEventListener("beforeunload", onBeforeUnload);
   window.addEventListener("resize", () => requestAnimationFrame(() => {
+    closeKeyboardMenu();
     scrollHighlightedRootToCenter();
     positionProgressionCursor();
   }));
@@ -4311,15 +4482,10 @@
   function restoreKeyboardLayout() {
     try {
       const saved = JSON.parse(localStorage.getItem("tp-keyboard-layout") || "{}");
-      keyboardMode = [0, 1, 2].includes(saved.keyboardMode) ? saved.keyboardMode : 0;
+      keyboardMode = [0, 1, 2, 3].includes(saved.keyboardMode) ? saved.keyboardMode : 0;
       chordLayout = [0, 1, 2].includes(saved.chordLayout) ? saved.chordLayout : 0;
     } catch {}
-    dualKeyboard = keyboardMode === 1;
-    app.classList.toggle("dual-keyboard", dualKeyboard);
-    app.classList.toggle("chord-mode", keyboardMode === 2);
-    app.classList.toggle("chords-below", chordLayout === 1);
-    app.classList.toggle("chords-left", chordLayout === 2);
-    document.getElementById("swap-chord-layout").setAttribute("aria-pressed", String(chordLayout !== 0));
+    applyKeyboardLayout();
   }
   restoreKeyboardLayout();
   restoreManualSettings();
