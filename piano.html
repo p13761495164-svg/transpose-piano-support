@@ -1029,11 +1029,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261229-cache-v77"></script>
-<script src="./guzheng-synth.js?v=20261229-cache-v77"></script>
+<script src="./piano-sampler.js?v=20261229-cache-v78"></script>
+<script src="./guzheng-synth.js?v=20261229-cache-v78"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261229-cache-v77";
+  const APP_VERSION = "20261229-cache-v78";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -4230,7 +4230,7 @@
     const members = [{ id: pointerId, state }];
     const session = { members, kind: "button" };
     state.tremoloSession = session;
-    const delay = Math.max(240, guzhengTremoloInterval() * 2);
+    const delay = 60;
     state.tremoloTimer = setTimeout(() => {
       if (state.tremoloSession !== session) return;
       if (!guzhengTremoloButtonHeld() || pointerState.get(pointerId) !== state || state.mode !== "playing" || pointerMidi.get(pointerId) !== midi) {
