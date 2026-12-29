@@ -71,6 +71,19 @@
     background: #fff;
   }
   #arrangement-button { flex: 0 0 auto; align-self: center; padding: 0 6px; height: 36px; width: 106px; max-width: 28vw; border: 1.5px solid #d1d5db; border-radius: 6px; background: #fff; color: #111; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+  #guzheng-tremolo-button { flex: 0 0 auto; align-self: center; display: flex; align-items: center; justify-content: center; gap: 6px; height: 36px; min-width: 40px; padding: 0 9px; border: 1.5px solid #d1d5db; border-radius: 6px; background: #fff; color: #111; font: inherit; font-size: 12px; font-weight: 600; touch-action: none; cursor: pointer; }
+  #guzheng-tremolo-button[hidden] { display: none; }
+  #guzheng-tremolo-button[aria-pressed="true"] { background: #245e9c; border-color: #245e9c; color: #fff; }
+  .bend-guide { position: fixed; z-index: 35; width: 64px; border: 1px solid #cbd2da; border-radius: 6px; background: #fffffff5; box-shadow: 0 2px 9px #0002; color: #4b5563; pointer-events: none; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bend-guide::before { content: ""; position: absolute; left: 13px; top: 14px; bottom: 14px; width: 1px; background: #a5adb7; }
+  .bend-tick { position: absolute; left: 8px; right: 5px; height: 22px; display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; transform: translateY(-50%); border-radius: 3px; }
+  .bend-tick::before { content: ""; position: absolute; left: 0; width: 10px; height: 1px; background: #a5adb7; }
+  .bend-tick.current { background: #e2eefb; color: #174f8b; }
+  .bend-degree { position: relative; line-height: 1; }
+  .bend-degree[data-octave="-1"]::after, .bend-degree[data-octave="1"]::after { content: ""; position: absolute; width: 3px; height: 3px; border-radius: 50%; background: currentColor; right: 3px; }
+  .bend-degree[data-octave="-1"]::after { bottom: -5px; }
+  .bend-degree[data-octave="1"]::after { top: -5px; }
+  .bend-marker { position: absolute; left: 10px; width: 7px; height: 7px; border-radius: 50%; background: #237ad4; transform: translateY(-50%); }
 
   #key-selector::-webkit-scrollbar,
   #keyboard-scroll::-webkit-scrollbar {
@@ -204,9 +217,15 @@
   @media (max-width: 420px) {
     #language-button .layout-name { display: none; }
     #tone-button { max-width: 130px; }
+    #guzheng-tremolo-button span { display: none; }
+    #app.guzheng-mode.accompaniment-running #arrangement-button { width: 72px; font-size: 11px; }
+    #app.guzheng-mode.accompaniment-running #topbar { column-gap: 4px; }
+    #app.guzheng-mode.accompaniment-running #tone-button { max-width: 78px; min-width: 0; padding-inline: 6px; }
+    #app.guzheng-mode.accompaniment-running #tools-button { min-width: 42px; padding-inline: 6px; }
   }
   @media (orientation: landscape) and (max-width: 900px) {
     #language-button .layout-name { display: none; }
+    #guzheng-tremolo-button span { display: none; }
   }
 
   #video-button {
@@ -710,6 +729,7 @@
     }
 
     #arrangement-button,
+    #guzheng-tremolo-button,
     #cancel-record-button { height: 32px; }
 
     #video-button {
@@ -857,10 +877,12 @@
     <symbol id="layout-icon-chord-dual" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18M9 15h12"/></symbol>
     <symbol id="layout-icon-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="layout-icon-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="tremolo-icon" viewBox="0 0 24 24"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></symbol>
   </defs>
 </svg>
 <div id="app">
   <div id="topbar">
+    <button id="guzheng-tremolo-button" type="button" aria-label="按住摇指" title="按住摇指" aria-pressed="false" hidden><svg class="layout-icon" aria-hidden="true"><use href="#tremolo-icon"></use></svg><span>摇指</span></button>
     <button id="arrangement-button" type="button" aria-label="伴奏风格" hidden></button>
     <div id="key-selector">
       <select id="key-select" aria-label="选择调号"></select>
@@ -1007,11 +1029,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261229-cache-v76"></script>
-<script src="./guzheng-synth.js?v=20261229-cache-v76"></script>
+<script src="./piano-sampler.js?v=20261229-cache-v77"></script>
+<script src="./guzheng-synth.js?v=20261229-cache-v77"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261229-cache-v76";
+  const APP_VERSION = "20261229-cache-v77";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -1450,6 +1472,9 @@
   const oscMap = new Map();
   const pointerMidi = new Map();
   const pointerState = new Map();
+  const guzhengTremoloButton = document.getElementById("guzheng-tremolo-button");
+  const guzhengTremoloPointers = new Set();
+  let guzhengTremoloKeyHeld = false;
   let audioRecoveryTimer = null;
   let audioRebuildTimer = null;
   const INSTRUMENT_STORAGE_KEY = "transpose-piano-instrument";
@@ -2204,6 +2229,7 @@
   }
 
   function resetAudioContext() {
+    resetGuzhengTremoloButton();
     pointerState.forEach(stopGuzhengTremolo);
     pointerState.forEach(releaseGuzhengPitchBend);
     window.clearTimeout(audioRebuildTimer);
@@ -2921,6 +2947,7 @@
     selectedKey = index;
     saveKey(selectedKey);
     keySelect.value = String(index);
+    refreshGuzhengBendGuides();
 
     renderKeys();
     renderChordButtons();
@@ -2940,10 +2967,12 @@
   }
 
   function setInstrument(instrumentId) {
+    resetGuzhengTremoloButton();
     pointerState.forEach(stopGuzhengTremolo);
     pointerState.forEach(releaseGuzhengPitchBend);
     selectedInstrument = instrumentId;
     const instrument = currentInstrument();
+    updateGuzhengTremoloButton();
     saveInstrument(instrument.id);
     if (instrument.id === "piano") preparePianoSamples();
     if (instrument.id === "guzheng") prepareGuzhengSamples();
@@ -3259,6 +3288,7 @@
   }
 
   function applyLanguage() {
+    updateGuzhengTremoloButton();
     updateManualStyleButton();
     const swapLabels = { en: "Swap chord and keyboard positions", zh: "交换和弦区与琴键位置", ja: "コードと鍵盤の上下を入れ替え", ko: "코드와 건반 위치 바꾸기", es: "Intercambiar acordes y teclado" };
     const swapButton = document.getElementById("swap-chord-layout");
@@ -3922,6 +3952,8 @@
       bendBase: 0,
       guzhengLaneY: event.clientY,
       guzhengVoices: [],
+      pressedAt: performance.now(),
+      holdEligible: true,
     };
     pointerState.set(event.pointerId, state);
     const midi = getMidiAtPoint(event.clientX, event.clientY, scroll);
@@ -3932,9 +3964,11 @@
     }
     prepareKeyboardPan(scroll);
     prepareGuzhengTremolo(event.pointerId, state);
+    queueGuzhengButtonTremolo(event.pointerId, state);
   }
 
   function releasePointerNote(pointerId, state) {
+    if (state) state.holdEligible = false;
     stopGuzhengTremolo(state);
     releaseGuzhengPitchBend(state);
     const midi = pointerMidi.get(pointerId);
@@ -4024,12 +4058,84 @@
 
   function releaseGuzhengPitchBend(state) {
     if (!state) return;
+    state.bendGuide?.element.remove();
+    state.bendGuide = null;
     // Freeze the audible bend without muting the sample's natural release tail.
     state.guzhengVoices?.forEach((voice) => voice.holdPitchBend?.());
     state.guzhengVoices = [];
     state.pitchBending = false;
     state.pitchSemitones = 0;
     state.bendBase = 0;
+  }
+
+  function guzhengBendDegree(midi, rootMidi) {
+    const degrees = ["1", "♯1", "2", "♭3", "3", "4", "♯4", "5", "♭6", "6", "♭7", "7"];
+    const relative = midi - selectedKey;
+    return { label: degrees[(relative % 12 + 12) % 12], octave: Math.floor(relative / 12) - Math.floor((rootMidi - selectedKey) / 12) };
+  }
+
+  function guzhengBendGuideY(semitones, span) {
+    return 14 + span + 8 - semitones * span / 3 - Math.sign(semitones) * 8;
+  }
+
+  function showGuzhengBendGuide(pointerId, state) {
+    const midi = pointerMidi.get(pointerId);
+    if (midi === undefined) return;
+    if (state.bendGuide && state.bendGuide.key !== selectedKey) {
+      state.bendGuide.element.remove();
+      state.bendGuide = null;
+    }
+    if (!state.bendGuide) {
+      const element = document.createElement("div");
+      element.className = "bend-guide";
+      element.setAttribute("aria-hidden", "true");
+      const ticks = [];
+      for (let offset = 3; offset >= -3; offset -= 1) {
+        const tick = document.createElement("div");
+        tick.className = "bend-tick";
+        tick.dataset.offset = String(offset);
+        const label = document.createElement("span");
+        label.className = "bend-degree";
+        const degree = guzhengBendDegree(midi + offset, midi);
+        label.textContent = degree.label;
+        label.dataset.octave = String(degree.octave);
+        tick.appendChild(label);
+        element.appendChild(tick);
+        ticks.push(tick);
+      }
+      const marker = document.createElement("div");
+      marker.className = "bend-marker";
+      element.appendChild(marker);
+      document.body.appendChild(element);
+      state.bendGuide = { element, ticks, marker, originY: state.bendOriginY, key: selectedKey };
+    }
+    const { element, ticks, marker, originY } = state.bendGuide;
+    const width = 64;
+    const viewport = window.visualViewport;
+    const left = viewport?.offsetLeft || 0;
+    const top = viewport?.offsetTop || 0;
+    const right = left + (viewport?.width || window.innerWidth);
+    const bottom = top + (viewport?.height || window.innerHeight);
+    const span = Math.min(state.bendSpan, Math.max(30, (bottom - top - 56) / 2));
+    const height = 2 * span + 44;
+    const x = state.x + width + 38 <= right ? state.x + 30 : state.x - width - 30;
+    element.style.left = Math.max(left + 6, Math.min(right - width - 6, x)) + "px";
+    element.style.top = Math.max(top + 6, Math.min(bottom - height - 6, originY - height / 2)) + "px";
+    element.style.height = height + "px";
+    const nearest = Math.round(state.pitchSemitones);
+    ticks.forEach((tick) => {
+      const offset = Number(tick.dataset.offset);
+      tick.style.top = guzhengBendGuideY(offset, span) + "px";
+      tick.classList.toggle("current", offset === nearest);
+    });
+    marker.style.top = guzhengBendGuideY(state.pitchSemitones, span) + "px";
+    element.dataset.semitones = state.pitchSemitones.toFixed(2);
+  }
+
+  function refreshGuzhengBendGuides() {
+    pointerState.forEach((state, id) => {
+      if (state.bendGuide) showGuzhengBendGuide(id, state);
+    });
   }
 
   function updateGuzhengPitchBend(pointerId, state, fromX, fromY) {
@@ -4056,13 +4162,83 @@
       member.pitchSemitones = semitones;
       member.guzhengVoices.forEach((voice) => voice.setPitchBend(semitones));
       if (member !== state) {
+        member.bendGuide?.element.remove();
+        member.bendGuide = null;
         member.bendBase = semitones;
         member.bendOriginX = member.x;
         member.bendOriginY = member.y;
         member.pitchBending = false;
       }
     });
+    showGuzhengBendGuide(pointerId, state);
     return true;
+  }
+
+  function guzhengTremoloButtonHeld() {
+    return currentInstrument().id === "guzheng" && (guzhengTremoloPointers.size > 0 || guzhengTremoloKeyHeld);
+  }
+
+  function updateGuzhengTremoloButton() {
+    const labels = {
+      zh: ["摇指", "按住摇指，再长按琴键"],
+      en: ["Tremolo", "Hold for tremolo, then hold a piano key"],
+      ja: ["トレモロ", "押したまま鍵盤を長押ししてトレモロ"],
+      ko: ["트레몰로", "누른 상태에서 건반을 길게 누르면 트레몰로"],
+      es: ["Trémolo", "Mantén pulsado y después mantén una tecla"],
+    };
+    const label = labels[selectedLanguage] || labels.en;
+    const enabled = currentInstrument().id === "guzheng";
+    guzhengTremoloButton.hidden = !enabled;
+    guzhengTremoloButton.querySelector("span").textContent = label[0];
+    guzhengTremoloButton.title = label[1];
+    guzhengTremoloButton.setAttribute("aria-label", label[1]);
+    guzhengTremoloButton.setAttribute("aria-pressed", String(guzhengTremoloButtonHeld()));
+    app.classList.toggle("guzheng-mode", enabled);
+  }
+
+  function syncGuzhengTremoloButton() {
+    updateGuzhengTremoloButton();
+    pointerState.forEach((state, id) => {
+      if (guzhengTremoloButtonHeld()) queueGuzhengButtonTremolo(id, state);
+      else if (state.tremoloSession?.kind === "button") stopGuzhengTremolo(state);
+    });
+  }
+
+  function resetGuzhengTremoloButton() {
+    guzhengTremoloPointers.clear();
+    guzhengTremoloKeyHeld = false;
+    syncGuzhengTremoloButton();
+  }
+
+  function onGuzhengTremoloButtonDown(event) {
+    if (currentInstrument().id !== "guzheng" || event.button > 0) return;
+    event.preventDefault();
+    guzhengTremoloButton.setPointerCapture(event.pointerId);
+    guzhengTremoloPointers.add(event.pointerId);
+    syncGuzhengTremoloButton();
+  }
+
+  function onGuzhengTremoloButtonUp(event) {
+    guzhengTremoloPointers.delete(event.pointerId);
+    syncGuzhengTremoloButton();
+  }
+
+  function queueGuzhengButtonTremolo(pointerId, state) {
+    if (!guzhengTremoloButtonHeld() || state.mode !== "playing" || !state.holdEligible || state.tremoloSession || !pointerMidi.has(pointerId)) return;
+    const midi = pointerMidi.get(pointerId);
+    if ([...pointerState].some(([id, member]) => id !== pointerId && member.scroll === state.scroll && pointerMidi.get(id) === midi)) return;
+    const members = [{ id: pointerId, state }];
+    const session = { members, kind: "button" };
+    state.tremoloSession = session;
+    const delay = Math.max(240, guzhengTremoloInterval() * 2);
+    state.tremoloTimer = setTimeout(() => {
+      if (state.tremoloSession !== session) return;
+      if (!guzhengTremoloButtonHeld() || pointerState.get(pointerId) !== state || state.mode !== "playing" || pointerMidi.get(pointerId) !== midi) {
+        stopGuzhengTremolo(state);
+        return;
+      }
+      startGuzhengTremolo(members, midi, "button", true);
+    }, Math.max(0, state.pressedAt + delay - performance.now()));
   }
 
   function prepareGuzhengTremolo(pointerId, state) {
@@ -4094,9 +4270,9 @@
     return 60000 / bpm / 6;
   }
 
-  function startGuzhengTremolo(members, midi) {
+  function startGuzhengTremolo(members, midi, kind = "pair", immediate = false) {
     const { id: pointerId, state } = members[0];
-    const session = { members, midi };
+    const session = { members, kind };
     members.forEach((member) => {
       stopGuzhengTremolo(member.state);
       member.state.tremoloSession = session;
@@ -4107,11 +4283,11 @@
       }
     });
     // The second finger already plucked the string; the next subdivision starts the loop.
-    let nextStrike = performance.now() + guzhengTremoloInterval();
+    let nextStrike = performance.now() + (immediate ? 0 : guzhengTremoloInterval());
     const repeat = () => {
       if (state.tremoloSession !== session) return;
       state.tremoloTimer = null;
-      if (currentInstrument().id !== "guzheng" || members.some((member) => pointerState.get(member.id) !== member.state || member.state.mode !== "playing" || member.state.tremoloSession !== session || pointerMidi.get(member.id) !== midi)) {
+      if (currentInstrument().id !== "guzheng" || (kind === "button" && !guzhengTremoloButtonHeld()) || members.some((member) => pointerState.get(member.id) !== member.state || member.state.mode !== "playing" || member.state.tremoloSession !== session || pointerMidi.get(member.id) !== midi)) {
         stopGuzhengTremolo(state);
         return;
       }
@@ -4124,7 +4300,8 @@
       if (nextStrike <= now) nextStrike += (Math.floor((now - nextStrike) / interval) + 1) * interval;
       state.tremoloTimer = setTimeout(repeat, Math.max(0, nextStrike - now));
     };
-    state.tremoloTimer = setTimeout(repeat, guzhengTremoloInterval());
+    if (immediate) repeat();
+    else state.tremoloTimer = setTimeout(repeat, guzhengTremoloInterval());
   }
 
   function onPointerMove(event) {
@@ -4155,9 +4332,11 @@
     releasePointerNote(event.pointerId, state);
     pointerState.delete(event.pointerId);
     if (state) prepareKeyboardPan(state.scroll);
+    if (guzhengTremoloButtonHeld()) pointerState.forEach((member, id) => queueGuzhengButtonTremolo(id, member));
   }
 
   function releaseHeldNotes() {
+    resetGuzhengTremoloButton();
     pointerState.forEach(stopGuzhengTremolo);
     pointerState.forEach(releaseGuzhengPitchBend);
     const held = [...pointerMidi].map(([id, midi]) => ({ midi, scroll: pointerState.get(id)?.scroll }));
@@ -4168,6 +4347,7 @@
   }
 
   function onBeforeUnload() {
+    resetGuzhengTremoloButton();
     pointerState.forEach(stopGuzhengTremolo);
     noteHighlightAnimations.forEach((animation) => animation.cancel());
     noteHighlightAnimations.clear();
@@ -4428,6 +4608,28 @@
       toolsControl.classList.remove("open");
     }
   });
+  guzhengTremoloButton.addEventListener("pointerdown", onGuzhengTremoloButtonDown);
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach((eventName) => {
+    guzhengTremoloButton.addEventListener(eventName, onGuzhengTremoloButtonUp);
+  });
+  guzhengTremoloButton.addEventListener("keydown", (event) => {
+    if (![" ", "Enter"].includes(event.key) || currentInstrument().id !== "guzheng") return;
+    event.preventDefault();
+    if (event.repeat) return;
+    guzhengTremoloKeyHeld = true;
+    syncGuzhengTremoloButton();
+  });
+  guzhengTremoloButton.addEventListener("keyup", (event) => {
+    if (![" ", "Enter"].includes(event.key)) return;
+    event.preventDefault();
+    guzhengTremoloKeyHeld = false;
+    syncGuzhengTremoloButton();
+  });
+  guzhengTremoloButton.addEventListener("blur", () => {
+    guzhengTremoloKeyHeld = false;
+    syncGuzhengTremoloButton();
+  });
+  guzhengTremoloButton.addEventListener("contextmenu", (event) => event.preventDefault());
   [keyboardScroll, upperScroll].forEach((scroll) => {
     scroll.addEventListener("pointerdown", onPointerDown);
     scroll.addEventListener("pointermove", onPointerMove);
@@ -4441,6 +4643,7 @@
   });
   window.addEventListener("beforeunload", onBeforeUnload);
   window.addEventListener("resize", () => requestAnimationFrame(() => {
+    refreshGuzhengBendGuides();
     closeKeyboardMenu();
     scrollHighlightedRootToCenter();
     positionProgressionCursor();
