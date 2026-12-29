@@ -1033,11 +1033,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261229-cache-v79"></script>
-<script src="./guzheng-synth.js?v=20261229-cache-v79"></script>
+<script src="./piano-sampler.js?v=20261229-cache-v80"></script>
+<script src="./guzheng-synth.js?v=20261229-cache-v80"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261229-cache-v79";
+  const APP_VERSION = "20261229-cache-v80";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -3942,13 +3942,31 @@
     requestAnimationFrame(scrollHighlightedRootToCenter);
   }
 
+  function capturePerformancePointer(target, pointerId) {
+    try {
+      target.setPointerCapture(pointerId);
+      return typeof target.hasPointerCapture === "function";
+    } catch {
+      // Global release listeners still work if the browser cancels capture during a gesture.
+      return false;
+    }
+  }
+
+  function releasePerformancePointer(target, pointerId) {
+    if (!target?.hasPointerCapture?.(pointerId)) return;
+    try { target.releasePointerCapture(pointerId); } catch {}
+  }
+
   function onPointerDown(event) {
     event.preventDefault();
     guzhengTremoloLastTap = null;
+    if (pointerState.has(event.pointerId)) onPointerUp({ pointerId: event.pointerId });
     const scroll = event.currentTarget;
-    scroll.setPointerCapture(event.pointerId);
+    const captureExpected = capturePerformancePointer(scroll, event.pointerId);
 
     const state = {
+      pointerType: event.pointerType || "mouse",
+      captureExpected,
       x: event.clientX,
       y: event.clientY,
       scroll,
@@ -4238,8 +4256,8 @@
   function onGuzhengTremoloButtonDown(event) {
     if (currentInstrument().id !== "guzheng" || event.button > 0) return;
     event.preventDefault();
-    guzhengTremoloButton.setPointerCapture(event.pointerId);
-    const contact = { startedAt: performance.now(), x: event.clientX, y: event.clientY, tapEligible: guzhengTremoloContacts.size === 0 && !guzhengTremoloKeyPress, unlocking: guzhengTremoloLocked };
+    const captureExpected = capturePerformancePointer(guzhengTremoloButton, event.pointerId);
+    const contact = { pointerType: event.pointerType || "mouse", captureExpected, startedAt: performance.now(), x: event.clientX, y: event.clientY, tapEligible: guzhengTremoloContacts.size === 0 && !guzhengTremoloKeyPress, unlocking: guzhengTremoloLocked };
     if (!contact.tapEligible) {
       guzhengTremoloContacts.forEach((member) => { member.tapEligible = false; });
       guzhengTremoloLastTap = null;
@@ -4261,8 +4279,10 @@
   function onGuzhengTremoloButtonUp(event) {
     const contact = guzhengTremoloContacts.get(event.pointerId);
     if (!contact) return;
+    if (event.type === "lostpointercapture" && guzhengTremoloButton.hasPointerCapture?.(event.pointerId)) return;
     guzhengTremoloContacts.delete(event.pointerId);
     guzhengTremoloPointers.delete(event.pointerId);
+    releasePerformancePointer(guzhengTremoloButton, event.pointerId);
     if ((!event.type || event.type === "pointerup") && !contact.unlocking && contact.tapEligible && performance.now() - contact.startedAt <= 300 && Math.hypot(event.clientX - contact.x, event.clientY - contact.y) <= 12) {
       registerGuzhengTremoloTap(event.pointerType || "pointer", event.clientX, event.clientY);
     } else guzhengTremoloLastTap = null;
@@ -4309,6 +4329,7 @@
     state.tremoloSession = session;
     const delay = 60;
     state.tremoloTimer = setTimeout(() => {
+      releaseUncapturedPerformancePointers();
       if (state.tremoloSession !== session) return;
       if (!guzhengTremoloButtonHeld() || pointerState.get(pointerId) !== state || state.mode !== "playing" || pointerMidi.get(pointerId) !== midi) {
         stopGuzhengTremolo(state);
@@ -4362,6 +4383,7 @@
     // The second finger already plucked the string; the next subdivision starts the loop.
     let nextStrike = performance.now() + (immediate ? 0 : guzhengTremoloInterval());
     const repeat = () => {
+      releaseUncapturedPerformancePointers();
       if (state.tremoloSession !== session) return;
       state.tremoloTimer = null;
       if (currentInstrument().id !== "guzheng" || (kind === "button" && !guzhengTremoloButtonHeld()) || members.some((member) => pointerState.get(member.id) !== member.state || member.state.mode !== "playing" || member.state.tremoloSession !== session || pointerMidi.get(member.id) !== midi)) {
@@ -4406,10 +4428,53 @@
 
   function onPointerUp(event) {
     const state = pointerState.get(event.pointerId);
+    if (!state && !pointerMidi.has(event.pointerId)) return;
+    if (event.type === "lostpointercapture" && state?.scroll.hasPointerCapture?.(event.pointerId)) return;
     releasePointerNote(event.pointerId, state);
     pointerState.delete(event.pointerId);
+    releasePerformancePointer(state?.scroll, event.pointerId);
     if (state) prepareKeyboardPan(state.scroll);
     if (guzhengTremoloButtonHeld()) pointerState.forEach((member, id) => queueGuzhengButtonTremolo(id, member));
+  }
+
+  function onPerformancePointerEnd(event) {
+    onGuzhengTremoloButtonUp(event);
+    onPointerUp(event);
+  }
+
+  function onPerformancePointerMove(event) {
+    if (event.buttons === 0) onPerformancePointerEnd({ pointerId: event.pointerId, type: "pointercancel" });
+  }
+
+  function releaseUncapturedPerformancePointers() {
+    // Check before every repeated stroke so a lost release cannot leave an endless timer.
+    guzhengTremoloContacts.forEach((contact, pointerId) => {
+      if (contact.captureExpected && !guzhengTremoloButton.hasPointerCapture(pointerId)) {
+        onGuzhengTremoloButtonUp({ pointerId, type: "pointercancel" });
+      }
+    });
+    pointerState.forEach((state, pointerId) => {
+      if (state.captureExpected && !state.scroll.hasPointerCapture(pointerId)) onPointerUp({ pointerId });
+    });
+  }
+
+  function onPerformanceTouchEnd(event) {
+    if (!pointerState.size && !guzhengTremoloContacts.size) return;
+    const allUp = event.touches.length === 0;
+    const notes = [...pointerState].filter(([, state]) => state.pointerType === "touch");
+    const modifiers = [...guzhengTremoloContacts].filter(([, contact]) => contact.pointerType === "touch");
+    // Allow native pointerup to arrive first, regardless of touch/pointer event ordering.
+    setTimeout(() => {
+      releaseUncapturedPerformancePointers();
+      if (!allUp) return;
+      // Touch identifiers are not pointer IDs; only retire contacts from this all-fingers-up snapshot.
+      modifiers.forEach(([pointerId, contact]) => {
+        if (guzhengTremoloContacts.get(pointerId) === contact) onGuzhengTremoloButtonUp({ pointerId, type: "pointercancel" });
+      });
+      notes.forEach(([pointerId, state]) => {
+        if (pointerState.get(pointerId) === state) onPointerUp({ pointerId });
+      });
+    }, 32);
   }
 
   function releaseHeldNotes() {
@@ -4706,6 +4771,13 @@
     scroll.addEventListener("pointerup", onPointerUp);
     scroll.addEventListener("pointercancel", onPointerUp);
     scroll.addEventListener("lostpointercapture", onPointerUp);
+  });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach((type) => {
+    window.addEventListener(type, onPerformancePointerEnd, { capture: true });
+  });
+  window.addEventListener("pointermove", onPerformancePointerMove, { capture: true, passive: true });
+  ["touchend", "touchcancel"].forEach((type) => {
+    window.addEventListener(type, onPerformanceTouchEnd, { capture: true, passive: true });
   });
   window.addEventListener("languagechange", () => {
     selectedLanguage = readSavedLanguage();
