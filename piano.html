@@ -77,6 +77,8 @@
   #guzheng-tremolo-button { position: relative; }
   #guzheng-tremolo-button .tremolo-lock { display: none; position: absolute; top: -5px; right: -5px; width: 16px; height: 16px; padding: 2px; border-radius: 3px; background: #fff; color: #245e9c; box-shadow: 0 0 0 1px #245e9c; }
   #guzheng-tremolo-button[data-locked="true"] .tremolo-lock { display: block; }
+  #keyboard-pan-button { flex: 0 0 40px; align-self: center; display: flex; align-items: center; justify-content: center; width: 40px; height: 36px; padding: 0; border: 1.5px solid #d1d5db; border-radius: 6px; background: #fff; color: #111; touch-action: manipulation; cursor: pointer; }
+  #keyboard-pan-button[aria-checked="true"] { background: #245e9c; border-color: #245e9c; color: #fff; }
   .bend-guide { position: fixed; z-index: 35; width: 64px; border: 1px solid #cbd2da; border-radius: 6px; background: #fffffff5; box-shadow: 0 2px 9px #0002; color: #4b5563; pointer-events: none; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .bend-guide::before { content: ""; position: absolute; left: 13px; top: 14px; bottom: 14px; width: 1px; background: #a5adb7; }
   .bend-tick { position: absolute; left: 8px; right: 5px; height: 22px; display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; transform: translateY(-50%); border-radius: 3px; }
@@ -203,9 +205,19 @@
   .layout-option:hover { background: #f2f4f6; }
   .layout-option:focus-visible { outline: 2px solid #237ad4; outline-offset: -2px; }
   @media (max-width: 420px) {
+    #topbar { column-gap: 4px; }
     #language-button .layout-name { display: none; }
-    #tone-button { max-width: 130px; }
+    #tone-control { flex-shrink: 1; min-width: 0; }
+    #tone-button { max-width: 130px; min-width: 0; padding-inline: 6px; }
+    #tools-button { min-width: 42px; padding-inline: 6px; }
+    #key-selector { min-width: 54px; }
+    #guzheng-tremolo-button { flex-basis: 40px; width: 40px; padding-inline: 0; }
     #guzheng-tremolo-button span { display: none; }
+    #app.accompaniment-running #topbar { flex-wrap: wrap; }
+    #app.accompaniment-running #key-selector { flex-basis: calc(100% - 154px); }
+    #app.guzheng-mode.accompaniment-running #key-selector { flex-basis: calc(100% - 198px); }
+    #app.accompaniment-running #arrangement-button { width: 106px; max-width: none; }
+    #app.accompaniment-running #language-control { margin-left: auto; }
     #app.guzheng-mode.accompaniment-running #arrangement-button { width: 72px; font-size: 11px; }
     #app.guzheng-mode.accompaniment-running #topbar { column-gap: 4px; }
     #app.guzheng-mode.accompaniment-running #tone-button { max-width: 78px; min-width: 0; padding-inline: 6px; }
@@ -214,6 +226,13 @@
   @media (orientation: landscape) and (max-width: 900px) {
     #language-button .layout-name { display: none; }
     #guzheng-tremolo-button span { display: none; }
+  }
+  @media (max-width: 360px) {
+    #topbar { flex-wrap: wrap; }
+    #app:not(.accompaniment-running) #key-selector { flex-basis: calc(100% - 44px); }
+    #app.guzheng-mode:not(.accompaniment-running) #key-selector { flex-basis: calc(100% - 88px); }
+    #language-control { margin-left: auto; }
+    #tone-button { min-width: 60px; }
   }
 
   #tone-button:active,
@@ -770,6 +789,7 @@
     }
 
     #arrangement-button,
+    #keyboard-pan-button,
     #guzheng-tremolo-button,
     #cancel-record-button { height: 32px; }
 
@@ -914,10 +934,12 @@
     <symbol id="layout-icon-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
     <symbol id="tremolo-icon" viewBox="0 0 24 24"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></symbol>
     <symbol id="tremolo-lock-icon" viewBox="0 0 24 24"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></symbol>
+    <symbol id="keyboard-pan-icon" viewBox="0 0 24 24"><path d="m18 8 4 4-4 4M2 12h20m-16-4-4 4 4 4"/></symbol>
   </defs>
 </svg>
 <div id="app">
   <div id="topbar">
+    <button id="keyboard-pan-button" type="button" role="switch" aria-checked="false" aria-label="单指移动琴键" title="单指移动关闭：左右滑动刮奏"><svg class="layout-icon" aria-hidden="true"><use href="#keyboard-pan-icon"></use></svg></button>
     <button id="guzheng-tremolo-button" type="button" aria-label="按住摇指，双击保持" title="按住摇指，双击保持" aria-pressed="false" hidden><svg class="layout-icon" aria-hidden="true"><use href="#tremolo-icon"></use></svg><span>摇指</span><svg class="layout-icon tremolo-lock" aria-hidden="true"><use href="#tremolo-lock-icon"></use></svg></button>
     <button id="arrangement-button" type="button" aria-label="伴奏风格" hidden></button>
     <div id="key-selector">
@@ -1060,11 +1082,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261230-cache-v83"></script>
-<script src="./guzheng-synth.js?v=20261230-cache-v83"></script>
+<script src="./piano-sampler.js?v=20261230-cache-v84"></script>
+<script src="./guzheng-synth.js?v=20261230-cache-v84"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261230-cache-v83";
+  const APP_VERSION = "20261230-cache-v84";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -1510,6 +1532,9 @@
   const oscMap = new Map();
   const pointerMidi = new Map();
   const pointerState = new Map();
+  const keyboardPanButton = document.getElementById("keyboard-pan-button");
+  const KEYBOARD_PAN_STORAGE_KEY = "transpose-piano-single-finger-pan";
+  let singleFingerPanEnabled = readSingleFingerPan();
   const guzhengTremoloButton = document.getElementById("guzheng-tremolo-button");
   const tremoloMotionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
   const guzhengTremoloPointers = new Set();
@@ -3355,6 +3380,7 @@
   }
 
   function applyLanguage() {
+    updateKeyboardPanButton();
     updateGuzhengTremoloButton();
     updateManualStyleButton();
     const swapLabels = { en: "Swap chord and keyboard positions", zh: "交换和弦区与琴键位置", ja: "コードと鍵盤の上下を入れ替え", ko: "코드와 건반 위치 바꾸기", es: "Intercambiar acordes y teclado" };
@@ -4057,6 +4083,33 @@
     if (midi !== undefined) stopNote(midi, state?.scroll);
   }
 
+  function readSingleFingerPan() {
+    try { return localStorage.getItem(KEYBOARD_PAN_STORAGE_KEY) === "true"; } catch { return false; }
+  }
+
+  function updateKeyboardPanButton() {
+    const labels = {
+      zh: ["单指移动琴键", "单指移动已打开：左右拖动琴键", "单指移动关闭：左右滑动刮奏"],
+      en: ["One-finger keyboard pan", "Pan on: drag to move the keyboard", "Pan off: swipe to play glissando"],
+      ja: ["1本指で鍵盤を移動", "移動オン：左右にドラッグして鍵盤を移動", "移動オフ：スワイプでグリッサンド"],
+      ko: ["한 손가락 건반 이동", "이동 켜짐: 좌우로 끌어 건반 이동", "이동 꺼짐: 밀어서 글리산도 연주"],
+      es: ["Mover teclado con un dedo", "Movimiento activo: arrastra el teclado", "Movimiento desactivado: desliza para glissando"],
+    };
+    const label = labels[selectedLanguage] || labels.en;
+    keyboardPanButton.setAttribute("aria-label", label[0]);
+    keyboardPanButton.setAttribute("aria-checked", String(singleFingerPanEnabled));
+    keyboardPanButton.title = label[singleFingerPanEnabled ? 1 : 2];
+  }
+
+  function setSingleFingerPan(enabled) {
+    if (enabled === singleFingerPanEnabled) return;
+    // Retire current contacts before changing their gesture interpretation.
+    [...pointerState.keys()].forEach((pointerId) => onPointerUp({ pointerId }));
+    singleFingerPanEnabled = enabled;
+    try { localStorage.setItem(KEYBOARD_PAN_STORAGE_KEY, String(enabled)); } catch {}
+    updateKeyboardPanButton();
+  }
+
   function prepareKeyboardPan(scroll) {
     const members = [...pointerState].filter(([, state]) => state.scroll === scroll);
     members.forEach(([id, state]) => {
@@ -4066,10 +4119,10 @@
       }
       state.pan = null;
     });
-    if (members.length !== 2 || members.some(([, state]) => state.mode !== "playing")) return;
+    if (!(members.length === 2 || (singleFingerPanEnabled && members.length === 1)) || members.some(([, state]) => state.mode !== "playing")) return;
     const pan = {
       startScroll: scroll.scrollLeft,
-      centerX: (members[0][1].x + members[1][1].x) / 2,
+      centerX: members.reduce((sum, [, state]) => sum + state.x, 0) / members.length,
       members: members.map(([id, state]) => ({ id, state, x: state.x, y: state.y })),
     };
     members.forEach(([, state]) => { state.pan = pan; });
@@ -4080,7 +4133,7 @@
     if (!pan) return false;
     const deltas = pan.members.map((member) => ({ x: member.state.x - member.x, y: member.state.y - member.y }));
     const scrolling = pan.members.every((member) => member.state.mode === "scrolling");
-    const together = deltas[0].x * deltas[1].x > 0 && deltas.every((delta) => Math.abs(delta.x) > SCROLL_THRESHOLD && Math.abs(delta.x) > Math.abs(delta.y) * 1.5);
+    const together = deltas.every((delta) => delta.x * deltas[0].x > 0 && Math.abs(delta.x) > SCROLL_THRESHOLD && Math.abs(delta.x) > Math.abs(delta.y) * 1.5);
     if (!scrolling && !together) return false;
     if (!scrolling) {
       pan.members.forEach((member) => {
@@ -4088,7 +4141,7 @@
         releasePointerNote(member.id, member.state);
       });
     }
-    const centerX = (pan.members[0].state.x + pan.members[1].state.x) / 2;
+    const centerX = pan.members.reduce((sum, member) => sum + member.state.x, 0) / pan.members.length;
     state.scroll.scrollLeft = pan.startScroll - (centerX - pan.centerX);
     return true;
   }
@@ -4504,6 +4557,10 @@
     state.x = event.clientX;
     state.y = event.clientY;
     if (updateKeyboardPan(state) || state.mode !== "playing") return;
+    if (singleFingerPanEnabled && state.pan?.members.length === 1) {
+      if (currentInstrument().id === "guzheng") updateGuzhengPitchBend(event.pointerId, state, fromX, fromY);
+      return;
+    }
     if (currentInstrument().id === "guzheng") {
       // Keep the struck key's horizontal lane when bending past a black key's tip.
       const laneY = state.guzhengLaneY;
@@ -4870,6 +4927,7 @@
       closeToolsMenu();
     }
   });
+  keyboardPanButton.addEventListener("click", () => setSingleFingerPan(!singleFingerPanEnabled));
   guzhengTremoloButton.addEventListener("pointerdown", onGuzhengTremoloButtonDown);
   guzhengTremoloButton.addEventListener("pointermove", onGuzhengTremoloButtonMove);
   ["pointerup", "pointercancel", "lostpointercapture"].forEach((eventName) => {
