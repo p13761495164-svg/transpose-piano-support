@@ -634,7 +634,7 @@
   .white-key {
     bottom: 0;
     width: 56px;
-    background: #fff;
+    background: var(--key-rest-color, #fff);
     border: 1px solid #000;
     border-left-width: 0;
     box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2);
@@ -678,28 +678,22 @@
     color: #ef4444;
   }
 
-  .scale-note::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    bottom: 32px;
-    width: 18px;
-    height: 4px;
-    transform: translateX(-50%);
-    border-radius: 2px;
-    background: #3180bd;
-  }
-  .black-key.scale-note::after { bottom: 26px; background: #7dc4f5; }
-  .scale-tonic::after { width: 28px; height: 5px; }
-  .scale-tonic::after,
-  .black-key.scale-tonic::after { background: #ef4444; }
-  .scale-tonic .c-label { color: #dc2626; }
-  .black-key.scale-tonic .c-label { color: #ff8585; }
+  /* Resting fills let playback colors and note-release fades take precedence. */
+  .white-key.scale-note { --key-rest-color: #d5e5f3; }
+  .white-key.scale-tonic { --key-rest-color: #9cc3e3; }
+  .black-key.fixed-pitch-key { --key-rest-color: #55585c; }
+  .black-key.scale-note { --key-rest-color: #2c4f6d; }
+  .black-key.scale-tonic { --key-rest-color: #427baa; }
+  .white-key.scale-tonic .c-label { color: #173e62; }
+  .black-key.scale-tonic .c-label { color: #fff; }
+  .white-key.fixed-pitch-key.active:not(.midi-playing) { background: #67a3d4; }
+  .black-key.fixed-pitch-key.active:not(.midi-playing) { background: #4e94cd; }
+  .fixed-pitch-key.midi-playing .c-label { color: #5c4500; }
 
   .black-key {
     width: 43px;
     height: 60%;
-    background: #000;
+    background: var(--key-rest-color, #000);
     border: 1.5px solid #000;
     border-radius: 0 0 5px 5px;
     z-index: 10;
@@ -1044,11 +1038,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261230-cache-v81"></script>
-<script src="./guzheng-synth.js?v=20261230-cache-v81"></script>
+<script src="./piano-sampler.js?v=20261230-cache-v82"></script>
+<script src="./guzheng-synth.js?v=20261230-cache-v82"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261230-cache-v81";
+  const APP_VERSION = "20261230-cache-v82";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -2954,6 +2948,7 @@
     }
 
     function appendRootLabel(el, midi) {
+      if (fixedPitch) el.classList.add("fixed-pitch-key");
       if (fixedPitch && scaleSet.has(midi % 12)) {
         el.classList.add("scale-note");
         if (midi % 12 === selectedKey) el.classList.add("scale-tonic");
