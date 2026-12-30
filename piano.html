@@ -139,26 +139,10 @@
   }
 
   #tools-control {
-    display: none;
+    display: flex;
     flex-shrink: 0;
     align-items: center;
     position: relative;
-    padding: 6px 0;
-    background: #fff;
-  }
-
-  #video-control {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    padding: 6px 0;
-    background: #fff;
-  }
-
-  #midi-control {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
     padding: 6px 0;
     background: #fff;
   }
@@ -185,8 +169,7 @@
   #tools-button,
   #accompaniment-button,
   #record-button,
-  #discard-record-button,
-  #midi-button {
+  #discard-record-button {
     min-width: 56px;
     max-width: 108px;
     height: 36px;
@@ -206,6 +189,8 @@
   }
 
   #tone-button { max-width: none; }
+  #tools-button { display: flex; align-items: center; gap: 5px; }
+  #tools-button .layout-chevron { width: 12px; height: 12px; flex-basis: 12px; }
   #language-button { display: flex; align-items: center; gap: 6px; max-width: none; padding-inline: 9px; }
   .layout-icon { width: 22px; height: 22px; flex: 0 0 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   #language-button .layout-chevron { width: 12px; height: 12px; flex-basis: 12px; }
@@ -231,20 +216,6 @@
     #guzheng-tremolo-button span { display: none; }
   }
 
-  #video-button {
-    min-width: 42px;
-    height: 36px;
-    padding: 0 12px;
-    border: 1.5px solid #d1d5db;
-    border-radius: 6px;
-    background: #fff;
-    color: #000;
-    font: inherit;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
   #tone-button:active,
   #tone-control.open #tone-button,
   #language-button:active,
@@ -254,9 +225,7 @@
   #accompaniment-button:active,
   #record-button:active,
   #discard-record-button:active,
-  #midi-button:active,
-  #arrangement-button:active,
-  #video-button:active {
+  #arrangement-button:active {
     background: #f0f0f0;
     border-color: #999;
   }
@@ -306,8 +275,49 @@
   }
 
   #tools-popover {
-    width: 176px;
+    width: 216px;
+    max-width: calc(100vw - 16px);
   }
+  #tools-popover .portrait-tool { display: none; }
+  #fixed-pitch-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 48px;
+    margin-top: 4px;
+    padding: 8px 10px;
+    border-top: 1px solid #e5e7eb;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  #fixed-pitch-toggle {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 24px;
+    border: 1px solid #aeb6c0;
+    border-radius: 12px;
+    background: #cbd0d6;
+    cursor: pointer;
+  }
+  #fixed-pitch-toggle::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px #0003;
+    transition: transform 120ms ease;
+  }
+  #fixed-pitch-toggle:checked { background: #245e9c; border-color: #245e9c; }
+  #fixed-pitch-toggle:checked::after { transform: translateX(14px); }
+  #fixed-pitch-toggle:focus-visible { outline: 2px solid #237ad4; outline-offset: 3px; }
 
   #tone-control.open #tone-popover,
   #language-control.open #language-popover,
@@ -668,6 +678,24 @@
     color: #ef4444;
   }
 
+  .scale-note::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 32px;
+    width: 18px;
+    height: 4px;
+    transform: translateX(-50%);
+    border-radius: 2px;
+    background: #3180bd;
+  }
+  .black-key.scale-note::after { bottom: 26px; background: #7dc4f5; }
+  .scale-tonic::after { width: 28px; height: 5px; }
+  .scale-tonic::after,
+  .black-key.scale-tonic::after { background: #ef4444; }
+  .scale-tonic .c-label { color: #dc2626; }
+  .black-key.scale-tonic .c-label { color: #ff8585; }
+
   .black-key {
     width: 43px;
     height: 60%;
@@ -688,15 +716,10 @@
 
   @media (orientation: portrait) {
     #accompaniment-control,
-    #record-control,
-    #midi-control,
-    #video-control {
+    #record-control {
       display: none;
     }
-
-    #tools-control {
-      display: flex;
-    }
+    #tools-popover .portrait-tool:not([hidden]) { display: block; }
   }
 
   @media (orientation: landscape) and (max-height: 520px) {
@@ -717,16 +740,14 @@
     #language-control,
     #tools-control,
     #accompaniment-control,
-    #record-control,
-    #midi-control,
-    #video-control { padding: 3px 0; }
+    #record-control { padding: 3px 0; }
 
     #tone-button,
     #language-button,
+    #tools-button,
     #accompaniment-button,
     #record-button,
-    #discard-record-button,
-    #midi-button {
+    #discard-record-button {
       min-width: 40px;
       height: 32px;
     }
@@ -734,11 +755,6 @@
     #arrangement-button,
     #guzheng-tremolo-button,
     #cancel-record-button { height: 32px; }
-
-    #video-button {
-      min-width: 40px;
-      height: 32px;
-    }
 
     #video-stage {
       min-height: 200px;
@@ -896,20 +912,6 @@
       <button id="language-button" type="button" aria-haspopup="menu" aria-controls="language-popover" aria-expanded="false"></button>
       <div id="language-popover" role="menu"></div>
     </div>
-    <div id="tools-control">
-      <button id="tools-button" type="button" title="功能" aria-label="功能">功能</button>
-      <div id="tools-popover" role="menu" aria-label="功能">
-        <div class="tools-field">
-          <label id="menu-tone-label" for="menu-tone-select">音色</label>
-          <select id="menu-tone-select"></select>
-        </div>
-        <button id="menu-accompaniment-button" class="tools-action" type="button">伴奏</button>
-        <button id="menu-record-button" class="tools-action" type="button">录音</button>
-        <button id="menu-discard-record-button" class="tools-action" type="button">废弃重录</button>
-        <button id="menu-midi-button" class="tools-action" type="button">导入</button>
-        <button id="menu-video-button" class="tools-action" type="button">视频</button>
-      </div>
-    </div>
     <div id="tone-control">
       <button id="tone-button" type="button" title="选择音色" aria-label="选择音色">音色</button>
       <div id="tone-popover" role="menu" aria-label="音色选择"></div>
@@ -922,13 +924,22 @@
       <button id="discard-record-button" type="button" title="废弃重录" aria-label="废弃重录">重录</button>
     </div>
     <button id="cancel-record-button" type="button" aria-label="取消录音" title="取消录音" hidden>×</button>
-    <div id="midi-control">
-      <button id="midi-button" type="button" title="导入" aria-label="导入">导入</button>
-      <input id="midi-file-input" type="file" accept=".mid,.midi,.musicxml,.xml,audio/midi,audio/x-midi,application/xml,text/xml" hidden>
+    <div id="tools-control">
+      <button id="tools-button" type="button" title="更多" aria-label="更多" aria-haspopup="dialog" aria-controls="tools-popover" aria-expanded="false"><span id="tools-label">更多</span><svg class="layout-icon layout-chevron" aria-hidden="true"><use href="#layout-icon-chevron"></use></svg></button>
+      <div id="tools-popover" role="dialog" aria-label="更多">
+        <div class="tools-field portrait-tool">
+          <label id="menu-tone-label" for="menu-tone-select">音色</label>
+          <select id="menu-tone-select"></select>
+        </div>
+        <button id="menu-accompaniment-button" class="tools-action portrait-tool" type="button">伴奏</button>
+        <button id="menu-record-button" class="tools-action portrait-tool" type="button">录音</button>
+        <button id="menu-discard-record-button" class="tools-action portrait-tool" type="button" hidden>废弃重录</button>
+        <button id="menu-video-button" class="tools-action" type="button">视频</button>
+        <button id="menu-midi-button" class="tools-action" type="button">导入</button>
+        <label id="fixed-pitch-field" for="fixed-pitch-toggle"><span id="fixed-pitch-label">固定音高</span><input id="fixed-pitch-toggle" type="checkbox" role="switch"></label>
+      </div>
     </div>
-    <div id="video-control">
-      <button id="video-button" type="button" title="YouTube 伴奏练习" aria-label="YouTube 伴奏练习">视频</button>
-    </div>
+    <input id="midi-file-input" type="file" accept=".mid,.midi,.musicxml,.xml,audio/midi,audio/x-midi,application/xml,text/xml" hidden>
   </div>
 
   <div id="video-stage">
@@ -1033,11 +1044,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261229-cache-v80"></script>
-<script src="./guzheng-synth.js?v=20261229-cache-v80"></script>
+<script src="./piano-sampler.js?v=20261230-cache-v81"></script>
+<script src="./guzheng-synth.js?v=20261230-cache-v81"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261229-cache-v80";
+  const APP_VERSION = "20261230-cache-v81";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -1100,6 +1111,9 @@
   const toolsControl = document.getElementById("tools-control");
   const toolsButton = document.getElementById("tools-button");
   const toolsPopover = document.getElementById("tools-popover");
+  const toolsLabel = document.getElementById("tools-label");
+  const fixedPitchToggle = document.getElementById("fixed-pitch-toggle");
+  const fixedPitchLabel = document.getElementById("fixed-pitch-label");
   const menuToneLabel = document.getElementById("menu-tone-label");
   const menuToneSelect = document.getElementById("menu-tone-select");
   const menuAccompanimentButton = document.getElementById("menu-accompaniment-button");
@@ -1114,7 +1128,6 @@
   const recordButton = document.getElementById("record-button");
   const cancelRecordButton = document.getElementById("cancel-record-button");
   const discardRecordButton = document.getElementById("discard-record-button");
-  const midiButton = document.getElementById("midi-button");
   const midiFileInput = document.getElementById("midi-file-input");
   const accompanimentModal = document.getElementById("accompaniment-modal");
   const accompanimentForm = document.getElementById("accompaniment-form");
@@ -1127,7 +1140,6 @@
   const accompanimentNotice = document.getElementById("accompaniment-notice");
   const accompanimentError = document.getElementById("accompaniment-error");
   const app = document.getElementById("app");
-  const videoButton = document.getElementById("video-button");
   const videoModal = document.getElementById("video-modal");
   const videoForm = document.getElementById("video-form");
   const videoTitle = document.getElementById("video-title");
@@ -1170,7 +1182,8 @@
     en: {
       appTitle: "Transpose Piano",
       language: "Language",
-      tools: "Tools",
+      tools: "More",
+      fixedPitch: "Fixed pitch",
       tone: "Tone",
       toneMenu: "Tone selection",
       currentTone: "Current tone: ",
@@ -1224,7 +1237,8 @@
     zh: {
       appTitle: "移调钢琴",
       language: "语言",
-      tools: "功能",
+      tools: "更多",
+      fixedPitch: "固定音高",
       tone: "音色",
       toneMenu: "音色选择",
       currentTone: "当前音色：",
@@ -1278,7 +1292,8 @@
     ja: {
       appTitle: "移調ピアノ",
       language: "言語",
-      tools: "機能",
+      tools: "その他",
+      fixedPitch: "音高を固定",
       tone: "音色",
       toneMenu: "音色選択",
       currentTone: "現在の音色: ",
@@ -1332,7 +1347,8 @@
     ko: {
       appTitle: "조옮김 피아노",
       language: "언어",
-      tools: "기능",
+      tools: "더 보기",
+      fixedPitch: "음높이 고정",
       tone: "음색",
       toneMenu: "음색 선택",
       currentTone: "현재 음색: ",
@@ -1386,7 +1402,8 @@
     es: {
       appTitle: "Piano Transpositor",
       language: "Idioma",
-      tools: "Herramientas",
+      tools: "Más",
+      fixedPitch: "Altura fija",
       tone: "Tono",
       toneMenu: "Selección de tono",
       currentTone: "Tono actual: ",
@@ -1450,6 +1467,7 @@
   };
 
   let selectedKey = 0;
+  let fixedPitch = false;
   let audioCtx = null;
   let outputGain = null;
   const pianoSampler = window.PianoSampler ? new window.PianoSampler() : null;
@@ -1487,6 +1505,7 @@
   let audioRebuildTimer = null;
   const INSTRUMENT_STORAGE_KEY = "transpose-piano-instrument";
   const KEY_STORAGE_KEY = "transpose-piano-key";
+  const FIXED_PITCH_STORAGE_KEY = "transpose-piano-fixed-pitch";
   const ACCOMPANIMENT_SETTINGS_KEY = "transpose-piano-accompaniment";
   const PROGRESSION_LIBRARY_KEY = "transpose-piano-progression-library";
   const savedProgressionSelect = document.getElementById("saved-progression");
@@ -1637,6 +1656,21 @@
     } catch (error) {
       // Storage can be unavailable in private browsing; the app should still work.
     }
+  }
+
+  function readFixedPitch() {
+    try { return localStorage.getItem(FIXED_PITCH_STORAGE_KEY) === "true"; }
+    catch { return false; }
+  }
+
+  function setFixedPitch(enabled) {
+    fixedPitchToggle.checked = Boolean(enabled);
+    if (fixedPitch === fixedPitchToggle.checked) return;
+    releaseHeldNotes();
+    fixedPitch = fixedPitchToggle.checked;
+    try { localStorage.setItem(FIXED_PITCH_STORAGE_KEY, String(fixedPitch)); } catch {}
+    renderKeys();
+    requestAnimationFrame(scrollHighlightedRootToCenter);
   }
 
   function savedMode(settings) {
@@ -2210,7 +2244,8 @@
   }
 
   function buildLayout() {
-    const scaleSet = new Set(scalePitchClasses());
+    // Fixed pitch keeps the physical C-major keyboard; the selected scale is only a visual guide.
+    const scaleSet = new Set(fixedPitch ? MAJOR_SCALE_INTERVALS : scalePitchClasses());
     const allKeys = [];
 
     for (let i = 0; i < TOTAL_KEYS; i += 1) {
@@ -2905,6 +2940,7 @@
 
   function renderKeys() {
     buildLayout();
+    const scaleSet = new Set(scalePitchClasses());
     activeNotes.clear();
     keyboardInner.innerHTML = "";
     keyboardInner.style.width = (whiteKeys.length * WHITE_KEY_W + SIDE_PAD * 2) + "px";
@@ -2918,6 +2954,11 @@
     }
 
     function appendRootLabel(el, midi) {
+      if (fixedPitch && scaleSet.has(midi % 12)) {
+        el.classList.add("scale-note");
+        if (midi % 12 === selectedKey) el.classList.add("scale-tonic");
+      }
+      if (midiHighlightCounts.has(midi)) el.classList.add("midi-playing");
       if (midi % 12 !== selectedKey) return;
       const label = document.createElement("span");
       const octave = rootOctave(midi);
@@ -3060,7 +3101,7 @@
 
   function openKeyboardMenu() {
     toneControl.classList.remove("open");
-    toolsControl.classList.remove("open");
+    closeToolsMenu();
     languageControl.classList.add("open");
     languageButton.setAttribute("aria-expanded", "true");
     const rect = languageButton.getBoundingClientRect();
@@ -3311,10 +3352,11 @@
     updateKeyboardButton();
 
     refreshToneLabels();
-    toolsButton.textContent = text("tools");
+    toolsLabel.textContent = text("tools");
     toolsButton.title = text("tools");
     toolsButton.setAttribute("aria-label", text("tools"));
     toolsPopover.setAttribute("aria-label", text("tools"));
+    fixedPitchLabel.textContent = text("fixedPitch");
     menuToneLabel.textContent = text("tone");
     updateAccompanimentControls();
     updateRecordButton();
@@ -3322,12 +3364,6 @@
     menuMidiButton.title = text("importScore");
     menuVideoButton.textContent = text("video");
     menuVideoButton.title = text("youtubeTitle");
-    midiButton.textContent = text("importScore");
-    midiButton.title = text("importScore");
-    midiButton.setAttribute("aria-label", text("importScore"));
-    videoButton.textContent = text("video");
-    videoButton.title = text("youtubeTitle");
-    videoButton.setAttribute("aria-label", text("youtubeTitle"));
     videoFrame.title = text("youtubeFrame");
 
     videoTitle.textContent = text("youtubeTitle");
@@ -4633,44 +4669,72 @@
       options[next].focus();
     }
   });
-  toolsButton.addEventListener("click", (event) => {
-    event.stopPropagation();
-    toolsControl.classList.toggle("open");
+  function closeToolsMenu(restoreFocus = false) {
+    toolsControl.classList.remove("open");
+    toolsButton.setAttribute("aria-expanded", "false");
+    if (restoreFocus) toolsButton.focus();
+  }
+
+  function openToolsMenu() {
     closeKeyboardMenu();
     toneControl.classList.remove("open");
+    toolsControl.classList.add("open");
+    toolsButton.setAttribute("aria-expanded", "true");
+  }
+
+  toolsButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+    if (toolsControl.classList.contains("open")) closeToolsMenu();
+    else openToolsMenu();
   });
+  toolsButton.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      openToolsMenu();
+      [...toolsPopover.querySelectorAll("button, select, input")].find((control) => control.getClientRects().length)?.focus();
+    }
+  });
+  toolsControl.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeToolsMenu(true);
+    }
+  });
+  toolsControl.addEventListener("focusout", (event) => {
+    if (!toolsControl.contains(event.relatedTarget)) closeToolsMenu();
+  });
+  fixedPitchToggle.addEventListener("change", () => setFixedPitch(fixedPitchToggle.checked));
   toneButton.addEventListener("click", (event) => {
     event.stopPropagation();
     toneControl.classList.toggle("open");
     closeKeyboardMenu();
-    toolsControl.classList.remove("open");
+    closeToolsMenu();
   });
   menuToneSelect.addEventListener("change", () => setInstrument(menuToneSelect.value));
   menuAccompanimentButton.addEventListener("click", () => {
-    toolsControl.classList.remove("open");
+    closeToolsMenu();
     openAccompanimentDialog();
   });
   menuRecordButton.addEventListener("click", () => {
-    toolsControl.classList.remove("open");
+    closeToolsMenu();
     toggleRecording();
   });
   menuDiscardRecordButton.addEventListener("click", () => {
-    toolsControl.classList.remove("open");
+    closeToolsMenu();
     discardAndRestartRecording();
   });
   menuMidiButton.addEventListener("click", () => {
-    toolsControl.classList.remove("open");
+    closeToolsMenu(true);
     midiFileInput.click();
   });
   menuVideoButton.addEventListener("click", () => {
-    toolsControl.classList.remove("open");
+    closeToolsMenu();
     openVideoDialog();
   });
   accompanimentButton.addEventListener("click", openAccompanimentDialog);
   recordButton.addEventListener("click", toggleRecording);
   discardRecordButton.addEventListener("click", discardAndRestartRecording);
   cancelRecordButton.addEventListener("click", cancelRecording);
-  midiButton.addEventListener("click", () => midiFileInput.click());
   midiFileInput.addEventListener("change", () => importScoreFile(midiFileInput.files && midiFileInput.files[0]));
   accompanimentCancel.addEventListener("click", closeAccompanimentDialog);
   accompanimentModal.addEventListener("pointerdown", (event) => {
@@ -4725,7 +4789,6 @@
     startAccompaniment(parsed, Number(tempoSlider.value), accompanimentMode.value);
     closeAccompanimentDialog();
   });
-  videoButton.addEventListener("click", openVideoDialog);
   videoCancel.addEventListener("click", closeVideoDialog);
   videoModal.addEventListener("pointerdown", (event) => {
     if (event.target === videoModal) closeVideoDialog();
@@ -4747,7 +4810,7 @@
       closeKeyboardMenu();
     }
     if (!toolsControl.contains(event.target)) {
-      toolsControl.classList.remove("open");
+      closeToolsMenu();
     }
   });
   guzhengTremoloButton.addEventListener("pointerdown", onGuzhengTremoloButtonDown);
@@ -4787,6 +4850,7 @@
   window.addEventListener("resize", () => requestAnimationFrame(() => {
     refreshGuzhengBendGuides();
     closeKeyboardMenu();
+    closeToolsMenu();
     scrollHighlightedRootToCenter();
     positionProgressionCursor();
   }));
@@ -4848,6 +4912,8 @@
     } catch {}
     applyKeyboardLayout();
   }
+  fixedPitch = readFixedPitch();
+  fixedPitchToggle.checked = fixedPitch;
   restoreKeyboardLayout();
   restoreManualSettings();
   renderSelector();
