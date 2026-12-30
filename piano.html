@@ -692,7 +692,7 @@
 
   .black-key {
     width: 43px;
-    height: 60%;
+    height: calc((100% - var(--key-top)) * 0.55);
     background: var(--key-rest-color, #000);
     border: 1.5px solid #000;
     border-radius: 0 0 5px 5px;
@@ -707,6 +707,29 @@
     background: #facc15;
     border-color: #ca8a04;
   }
+
+  .guzheng-tremolo-visual {
+    position: absolute;
+    left: 50%;
+    bottom: 28px;
+    width: 26px;
+    height: clamp(16px, 22%, 52px);
+    max-height: calc(100% - 36px);
+    margin-left: -13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    color: #195d8f;
+    pointer-events: none;
+    contain: layout paint;
+  }
+  .guzheng-tremolo-string { flex: 0 0 2px; height: 100%; border-radius: 1px; background: currentColor; }
+  .guzheng-tremolo-string:first-child { height: 60%; opacity: 0.65; }
+  .guzheng-tremolo-string:last-child { height: 80%; opacity: 0.8; }
+  .black-key .guzheng-tremolo-visual { color: #c8e8ff; }
+  #app.dual-keyboard .white-key[data-press-source="lower"] .guzheng-tremolo-visual { color: #873b0c; }
+  #app.dual-keyboard .black-key[data-press-source="lower"] .guzheng-tremolo-visual { color: #fff0e5; }
 
   @media (orientation: portrait) {
     #accompaniment-control,
@@ -766,7 +789,6 @@
   #app.chord-mode #chord-panel { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; padding: 10px; gap: 8px; background: #f3f4f6; overflow: auto; }
   #app.chord-mode #keyboard-scroll { flex: 1 1 0; min-height: 0; }
   #app.chord-mode #keyboard-inner { min-height: 0; }
-  #app.chord-mode .black-key { height: calc((100% - var(--key-top)) / 2); }
   #chord-buttons { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); flex: 1; width: 50%; align-self: flex-start; gap: 6px; }
   #piano-pedal { grid-column: 6; grid-row: 1 / 3; min-width: 0; padding: 2px; border: 1px solid #b8bec6; border-radius: 6px; background: #fff; color: #555; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; cursor: pointer; touch-action: manipulation; }
   #piano-pedal span { font-size: 11px; overflow-wrap: anywhere; max-width: 100%; }
@@ -1038,11 +1060,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261230-cache-v82"></script>
-<script src="./guzheng-synth.js?v=20261230-cache-v82"></script>
+<script src="./piano-sampler.js?v=20261230-cache-v83"></script>
+<script src="./guzheng-synth.js?v=20261230-cache-v83"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261230-cache-v82";
+  const APP_VERSION = "20261230-cache-v83";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -1489,6 +1511,7 @@
   const pointerMidi = new Map();
   const pointerState = new Map();
   const guzhengTremoloButton = document.getElementById("guzheng-tremolo-button");
+  const tremoloMotionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
   const guzhengTremoloPointers = new Set();
   const guzhengTremoloContacts = new Map();
   let guzhengTremoloKeyHeld = false;
@@ -4382,9 +4405,47 @@
     startGuzhengTremolo(members.map(([id, member]) => ({ id, state: member })), midi);
   }
 
+  function clearGuzhengTremoloVisual(session) {
+    if (!session) return;
+    session.visualAnimation?.cancel();
+    session.visualAnimation = null;
+    session.visual?.remove();
+    session.visual = null;
+  }
+
+  function pulseGuzhengTremoloVisual(session, midi, scroll) {
+    if (!session.visual?.isConnected) {
+      clearGuzhengTremoloVisual(session);
+      const key = scroll.querySelector('[data-midi="' + midi + '"]');
+      if (!key) return;
+      const visual = document.createElement("span");
+      visual.className = "guzheng-tremolo-visual";
+      visual.setAttribute("aria-hidden", "true");
+      for (let i = 0; i < 3; i += 1) {
+        const string = document.createElement("span");
+        string.className = "guzheng-tremolo-string";
+        visual.appendChild(string);
+      }
+      key.appendChild(visual);
+      session.visual = visual;
+    }
+    session.visualAnimation?.cancel();
+    session.visualAnimation = null;
+    // Follow actual strokes, with no independent animation loop or flashing key fill.
+    if (tremoloMotionPreference.matches || !session.visual.animate) return;
+    session.visualAnimation = session.visual.animate([
+      { transform: "translateX(0) scaleX(1)" },
+      { transform: "translateX(-2px) scaleX(0.8)", offset: 0.2 },
+      { transform: "translateX(2px) scaleX(1.08)", offset: 0.5 },
+      { transform: "translateX(-1px) scaleX(0.95)", offset: 0.75 },
+      { transform: "translateX(0) scaleX(1)" },
+    ], { duration: Math.min(160, guzhengTremoloInterval()), easing: "ease-out" });
+  }
+
   function stopGuzhengTremolo(state) {
     if (!state) return;
     const session = state.tremoloSession;
+    clearGuzhengTremoloVisual(session);
     const members = session?.members.map((member) => member.state) || [state];
     members.forEach((member) => {
       if (member.tremoloSession !== session) return;
@@ -4423,6 +4484,7 @@
       }
       playPointerNote(pointerId, state, true);
       if (pointerState.get(pointerId) !== state || state.tremoloSession !== session) return;
+      pulseGuzhengTremoloVisual(session, midi, state.scroll);
       const interval = guzhengTremoloInterval();
       nextStrike += interval;
       // Skip missed subdivisions after a stalled frame instead of playing a burst of notes.
