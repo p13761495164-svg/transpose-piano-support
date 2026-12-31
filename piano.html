@@ -1082,11 +1082,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20261230-cache-v84"></script>
-<script src="./guzheng-synth.js?v=20261230-cache-v84"></script>
+<script src="./piano-sampler.js?v=20261231-cache-v85"></script>
+<script src="./guzheng-synth.js?v=20261231-cache-v85"></script>
 <script>
 (() => {
-  const APP_VERSION = "20261230-cache-v84";
+  const APP_VERSION = "20261231-cache-v85";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -3209,6 +3209,7 @@
       const accidental = ((chordPadNotes(pad)[0] % 12 - MAJOR_SCALE_INTERVALS[letterIndex] + 18) % 12) - 6;
       name.textContent = letters[letterIndex] + (accidental > 0 ? "♯".repeat(accidental) : "♭".repeat(-accidental)) + pad.suffix;
       button.append(degree, name);
+      guardPerformanceTouch(button);
       button.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         event.preventDefault();
@@ -4022,6 +4023,15 @@
     requestAnimationFrame(scrollHighlightedRootToCenter);
   }
 
+  function guardPerformanceTouch(target) {
+    const prevent = (event) => { if (event.cancelable) event.preventDefault(); };
+    // iOS can show its loupe despite user-select:none; cancel native touch defaults locally.
+    ["touchstart", "touchmove", "touchend"].forEach((type) => {
+      target.addEventListener(type, prevent, { passive: false });
+    });
+    ["contextmenu", "selectstart", "dragstart"].forEach((type) => target.addEventListener(type, prevent));
+  }
+
   function capturePerformancePointer(target, pointerId) {
     try {
       target.setPointerCapture(pointerId);
@@ -4065,6 +4075,7 @@
     pointerState.set(event.pointerId, state);
     const midi = getMidiAtPoint(event.clientX, event.clientY, scroll);
     state.hitMidi = midi;
+    state.guzhengGlissando = currentInstrument().id === "guzheng" && midi !== null ? createGuzhengGlissando(midi, state.x) : null;
     if (midi !== null) {
       pointerMidi.set(event.pointerId, midi);
       playPointerNote(event.pointerId, state);
@@ -4146,10 +4157,48 @@
     return true;
   }
 
-  function skipGuzhengGlissandoNote(midi) {
-    if (currentInstrument().id !== "guzheng") return false;
-    const interval = (midi % 12 - selectedKey + 12) % 12;
-    return interval === 5 || interval === 11;
+  function createGuzhengGlissando(midi, x) {
+    const notes = [];
+    for (let note = START_MIDI; note < START_MIDI + TOTAL_KEYS; note += 1) {
+      if ([0, 2, 4, 7, 9].includes((note - selectedKey + 12) % 12)) notes.push(note);
+    }
+    const above = notes.findIndex((note) => note >= midi);
+    const originIndex = above < 0 ? notes.length - 1 : notes[above] === midi || above === 0 ? above : above - 0.5;
+    return { notes, key: selectedKey, originX: x, originIndex, index: null };
+  }
+
+  function playGuzhengGlissando(pointerId, state) {
+    const physicalMidi = getMidiAtPoint(state.x, state.guzhengLaneY, state.scroll);
+    state.hitMidi = physicalMidi;
+    if (physicalMidi === null) {
+      releasePointerNote(pointerId, state);
+      state.guzhengGlissando = null;
+      return true;
+    }
+    if (!state.guzhengGlissando || state.guzhengGlissando.key !== selectedKey) {
+      releasePointerNote(pointerId, state);
+      state.guzhengGlissando = createGuzhengGlissando(physicalMidi, state.x);
+      pointerMidi.set(pointerId, physicalMidi);
+      playPointerNote(pointerId, state);
+      return true;
+    }
+    const gliss = state.guzhengGlissando;
+    const distance = state.x - gliss.originX;
+    // Five evenly spaced virtual strings per octave, rather than two silent white-key gaps.
+    const spacing = WHITE_KEY_W * 7 / 5;
+    if (gliss.index === null && Math.abs(distance) < spacing / 2) return false;
+    const target = Math.max(0, Math.min(gliss.notes.length - 1, Math.round(gliss.originIndex + distance / spacing)));
+    if (gliss.index === null) gliss.index = distance > 0 ? Math.floor(gliss.originIndex) : Math.ceil(gliss.originIndex);
+    if (target === gliss.index) return false;
+    const direction = Math.sign(target - gliss.index);
+    while (gliss.index !== target) {
+      if (pointerState.get(pointerId) !== state || state.mode !== "playing") return true;
+      gliss.index += direction;
+      releasePointerNote(pointerId, state);
+      pointerMidi.set(pointerId, gliss.notes[gliss.index]);
+      playPointerNote(pointerId, state);
+    }
+    return true;
   }
 
   function playGlissandoSegment(pointerId, state, fromX, fromY, toY = state.y) {
@@ -4168,7 +4217,7 @@
       if (midi === state.hitMidi) continue;
       state.hitMidi = midi;
       releasePointerNote(pointerId, state);
-      if (midi === null || skipGuzhengGlissandoNote(midi)) continue;
+      if (midi === null) continue;
       pointerMidi.set(pointerId, midi);
       playPointerNote(pointerId, state);
     }
@@ -4562,13 +4611,7 @@
       return;
     }
     if (currentInstrument().id === "guzheng") {
-      // Keep the struck key's horizontal lane when bending past a black key's tip.
-      const laneY = state.guzhengLaneY;
-      if (getMidiAtPoint(state.x, laneY, state.scroll) !== state.hitMidi) {
-        playGlissandoSegment(event.pointerId, state, fromX, laneY, laneY);
-        return;
-      }
-      // Degrees 4 and 7 remain silent until the glissando reaches another key.
+      if (playGuzhengGlissando(event.pointerId, state)) return;
       if (!pointerMidi.has(event.pointerId)) return;
       updateGuzhengPitchBend(event.pointerId, state, fromX, fromY);
       return;
@@ -4942,8 +4985,9 @@
     guzhengTremoloLastTap = null;
     syncGuzhengTremoloButton();
   });
-  guzhengTremoloButton.addEventListener("contextmenu", (event) => event.preventDefault());
+  guardPerformanceTouch(guzhengTremoloButton);
   [keyboardScroll, upperScroll].forEach((scroll) => {
+    guardPerformanceTouch(scroll);
     scroll.addEventListener("pointerdown", onPointerDown);
     scroll.addEventListener("pointermove", onPointerMove);
     scroll.addEventListener("pointerup", onPointerUp);
