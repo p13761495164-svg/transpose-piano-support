@@ -298,18 +298,6 @@
     max-width: calc(100vw - 16px);
   }
   #tools-popover .portrait-tool { display: none; }
-  #fixed-pitch-field {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-height: 48px;
-    margin-top: 4px;
-    padding: 8px 10px;
-    border-top: 1px solid #e5e7eb;
-    font-size: 14px;
-    cursor: pointer;
-  }
   #fixed-pitch-toggle, .settings-switch {
     appearance: none;
     -webkit-appearance: none;
@@ -360,29 +348,36 @@
     border: 0; border-radius: 5px; color: #444; background: transparent; cursor: pointer;
   }
   .gesture-close:hover { background: #f0f2f4; }
-  .gesture-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .gesture-close svg, .gesture-info svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .gesture-dialog-body { overflow-y: auto; overscroll-behavior: contain; padding: 18px 20px 22px; min-height: 0; }
+  #gesture-settings { width: min(420px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); }
+  #gesture-settings header { padding: 4px 8px 4px 16px; }
+  #gesture-settings .gesture-dialog-body { padding: 4px 16px 12px; }
   #gesture-help-list { margin: 0; }
   #gesture-help-list dt { font-size: 14px; line-height: 1.5; font-weight: 650; }
   #gesture-help-list dd { margin: 4px 0 18px; font-size: 13px; line-height: 1.65; color: #58616c; overflow-wrap: anywhere; }
   #gesture-help-list dd:last-child { margin-bottom: 0; }
-  .gesture-dialog fieldset { margin: 0; padding: 0 0 20px; border: 0; min-width: 0; }
-  .gesture-dialog legend { padding: 0; font-size: 14px; font-weight: 650; }
-  .gesture-setting-detail { margin: 6px 0 12px; font-size: 13px; line-height: 1.6; color: #58616c; }
-  .gesture-delay-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .gesture-setting { padding: 0; border-top: 1px solid #e5e7eb; }
+  .gesture-setting:first-child { border-top: 0; padding-bottom: 10px; }
+  .gesture-setting-detail { margin: 0 0 10px; font-size: 13px; line-height: 1.6; color: #58616c; overflow-wrap: anywhere; }
+  .gesture-delay-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .gesture-delay-option { position: relative; min-width: 0; }
   .gesture-delay-option input { position: absolute; opacity: 0; width: 1px; height: 1px; }
   .gesture-delay-option label {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 4px; min-height: 60px; padding: 6px; box-sizing: border-box;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+    gap: 4px 8px; min-height: 38px; padding: 6px; box-sizing: border-box;
     border: 1px solid #cbd0d6; border-radius: 6px; font-size: 14px; cursor: pointer;
     text-align: center; overflow-wrap: anywhere;
   }
   .gesture-delay-option small { color: #58616c; font-size: 12px; }
   .gesture-delay-option input:checked + label { border-color: #245e9c; background: #edf5ff; color: #245e9c; }
-  .gesture-delay-option input:focus-visible + label, .gesture-close:focus-visible { outline: 2px solid #237ad4; outline-offset: 3px; }
-  .gesture-setting-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 18px; border-top: 1px solid #e5e7eb; cursor: pointer; }
-  .gesture-setting-row span { font-size: 14px; font-weight: 650; }
+  .gesture-delay-option input:focus-visible + label, .gesture-close:focus-visible, .gesture-info:focus-visible { outline: 2px solid #237ad4; outline-offset: 2px; }
+  .gesture-setting-row { display: flex; align-items: center; gap: 8px; min-height: 48px; }
+  .gesture-setting-row > label, .gesture-setting-row > span { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+  .gesture-setting-row > label { cursor: pointer; padding-block: 10px; }
+  .gesture-info { display: grid; place-items: center; flex: 0 0 36px; height: 36px; padding: 0; border: 0; border-radius: 5px; color: #697480; background: transparent; cursor: pointer; }
+  .gesture-info:hover { background: #f0f2f4; }
+  .gesture-info[aria-expanded="true"] { color: #245e9c; background: #edf5ff; }
   #gesture-save-status { margin: 0; color: #ad2828; font-size: 13px; line-height: 1.5; }
   #gesture-save-status:empty { display: none; }
 
@@ -984,6 +979,7 @@
     <symbol id="tremolo-lock-icon" viewBox="0 0 24 24"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></symbol>
     <symbol id="keyboard-pan-icon" viewBox="0 0 24 24"><path d="m18 8 4 4-4 4M2 12h20m-16-4-4 4 4 4"/></symbol>
     <symbol id="close-icon" viewBox="0 0 24 24"><path d="m18 6-12 12M6 6l12 12"/></symbol>
+    <symbol id="help-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></symbol>
   </defs>
 </svg>
 <div id="app">
@@ -1023,7 +1019,6 @@
         <button id="menu-discard-record-button" class="tools-action portrait-tool" type="button" hidden>废弃重录</button>
         <button id="menu-video-button" class="tools-action" type="button">视频</button>
         <button id="menu-midi-button" class="tools-action" type="button">导入</button>
-        <label id="fixed-pitch-field" for="fixed-pitch-toggle"><span id="fixed-pitch-label">固定音高</span><input id="fixed-pitch-toggle" type="checkbox" role="switch"></label>
         <div class="tools-secondary">
           <button id="menu-help-button" class="tools-action" type="button" aria-haspopup="dialog" aria-controls="gesture-help">帮助</button>
           <button id="menu-settings-button" class="tools-action" type="button" aria-haspopup="dialog" aria-controls="gesture-settings">设置</button>
@@ -1057,16 +1052,26 @@
 <dialog id="gesture-settings" class="gesture-dialog" aria-labelledby="gesture-settings-title">
   <header><h2 id="gesture-settings-title">设置</h2><button class="gesture-close" type="button" aria-label="关闭" title="关闭" autofocus><svg aria-hidden="true"><use href="#close-icon"></use></svg></button></header>
   <div class="gesture-dialog-body">
-    <fieldset aria-describedby="tremolo-delay-detail">
-      <legend id="tremolo-delay-label">摇指触发时间</legend>
-      <p id="tremolo-delay-detail" class="gesture-setting-detail"></p>
-      <div class="gesture-delay-options">
+    <div class="gesture-setting">
+      <div class="gesture-setting-row"><span id="tremolo-delay-label">摇指触发时间</span><button class="gesture-info" type="button" aria-label="摇指触发时间说明" aria-expanded="false" aria-controls="tremolo-delay-detail" data-label="tremolo-delay-label"><svg aria-hidden="true"><use href="#help-icon"></use></svg></button></div>
+      <p id="tremolo-delay-detail" class="gesture-setting-detail" hidden></p>
+      <div class="gesture-delay-options" role="group" aria-labelledby="tremolo-delay-label">
         <div class="gesture-delay-option"><input id="tremolo-delay-standard" type="radio" name="tremolo-delay" value="1"><label for="tremolo-delay-standard"><span id="tremolo-delay-standard-label">第 1 档</span><small>60 ms</small></label></div>
         <div class="gesture-delay-option"><input id="tremolo-delay-long" type="radio" name="tremolo-delay" value="2"><label for="tremolo-delay-long"><span id="tremolo-delay-long-label">第 2 档</span><small>120 ms</small></label></div>
       </div>
-    </fieldset>
-    <label class="gesture-setting-row" for="skip-four-seven"><span id="skip-four-seven-label">刮奏省略 4、7</span><input id="skip-four-seven" class="settings-switch" type="checkbox" role="switch" aria-describedby="skip-four-seven-detail"></label>
-    <p id="skip-four-seven-detail" class="gesture-setting-detail"></p>
+    </div>
+    <div class="gesture-setting">
+      <div class="gesture-setting-row"><label id="skip-four-seven-label" for="skip-four-seven">刮奏省略 4、7</label><button class="gesture-info" type="button" aria-label="刮奏省略 4、7 说明" aria-expanded="false" aria-controls="skip-four-seven-detail" data-label="skip-four-seven-label"><svg aria-hidden="true"><use href="#help-icon"></use></svg></button><input id="skip-four-seven" class="settings-switch" type="checkbox" role="switch"></div>
+      <p id="skip-four-seven-detail" class="gesture-setting-detail" hidden></p>
+    </div>
+    <div class="gesture-setting">
+      <div class="gesture-setting-row"><label id="fixed-pitch-label" for="fixed-pitch-toggle">固定音高</label><button class="gesture-info" type="button" aria-label="固定音高说明" aria-expanded="false" aria-controls="fixed-pitch-detail" data-label="fixed-pitch-label"><svg aria-hidden="true"><use href="#help-icon"></use></svg></button><input id="fixed-pitch-toggle" type="checkbox" role="switch"></div>
+      <p id="fixed-pitch-detail" class="gesture-setting-detail" hidden></p>
+    </div>
+    <div class="gesture-setting">
+      <div class="gesture-setting-row"><label id="pitch-bend-label" for="pitch-bend-toggle">滑音</label><button class="gesture-info" type="button" aria-label="滑音说明" aria-expanded="false" aria-controls="pitch-bend-detail" data-label="pitch-bend-label"><svg aria-hidden="true"><use href="#help-icon"></use></svg></button><input id="pitch-bend-toggle" class="settings-switch" type="checkbox" role="switch"></div>
+      <p id="pitch-bend-detail" class="gesture-setting-detail" hidden></p>
+    </div>
     <p id="gesture-save-status" role="status" aria-live="polite"></p>
   </div>
 </dialog>
@@ -1155,11 +1160,11 @@
   </form>
 </div>
 
-<script src="./piano-sampler.js?v=20270101-cache-v86"></script>
-<script src="./guzheng-synth.js?v=20270101-cache-v86"></script>
+<script src="./piano-sampler.js?v=20270102-cache-v87"></script>
+<script src="./guzheng-synth.js?v=20270102-cache-v87"></script>
 <script>
 (() => {
-  const APP_VERSION = "20270101-cache-v86";
+  const APP_VERSION = "20270102-cache-v87";
   let pianoPedalEnabled = true;
   const pianoPedalButton = document.getElementById("piano-pedal");
   const manualPianoPointers = new Map();
@@ -1237,6 +1242,7 @@
   const gestureHelpDialog = document.getElementById("gesture-help");
   const gestureSettingsDialog = document.getElementById("gesture-settings");
   const skipFourSevenToggle = document.getElementById("skip-four-seven");
+  const pitchBendToggle = document.getElementById("pitch-bend-toggle");
   const toneControl = document.getElementById("tone-control");
   const toneButton = document.getElementById("tone-button");
   const tonePopover = document.getElementById("tone-popover");
@@ -1642,8 +1648,9 @@
       return {
         tremoloDelay: saved?.tremoloDelay === 2 ? 2 : 1,
         skipFourSeven: typeof saved?.skipFourSeven === "boolean" ? saved.skipFourSeven : true,
+        pitchBendEnabled: typeof saved?.pitchBendEnabled === "boolean" ? saved.pitchBendEnabled : true,
       };
-    } catch { return { tremoloDelay: 1, skipFourSeven: true }; }
+    } catch { return { tremoloDelay: 1, skipFourSeven: true, pitchBendEnabled: true }; }
   }
 
   function gestureText() {
@@ -1653,12 +1660,14 @@
         delay: "摇指触发时间", delayDetail: "古筝摇指开关开启时，按住琴键多久后开始摇指。第 2 档等待时间加倍，摇指速度不变。",
         standard: "第 1 档", long: "第 2 档",
         skip: "刮奏省略 4、7", skipDetail: "适用于所有音色。开启后，按当前调号均匀刮奏 1、2、3、5、6；关闭后，按实际划过的琴键发声。直接点按任何琴键不受影响。",
+        info: "说明：", fixedDetail: "开启后，琴键保持标准钢琴音高，不随调号移调，并按当前调号标出音阶、强调每个 do。伴奏仍按所选调号演奏。",
+        bend: "滑音", bendDetail: "古筝音色下，按住琴键上下滑动可改变音高，最多 3 个半音。关闭后不再触发滑音或显示刻度，刮奏和摇指不受影响。",
         saveError: "当前设置已生效，但无法保存到本地。请检查浏览器存储权限。",
         gestures: [
           ["弹奏", "点按琴键发声，可用多根手指同时弹奏。"],
           ["单指刮奏", "关闭左上方的左右箭头开关，单指横向划过琴键即可刮奏。是否省略 4、7 可在设置中调整。"],
           ["移动琴键", "两根手指在同一层琴键上一起左右拖动。打开左上方左右箭头开关后，也可以单指移动，此时不会刮奏。"],
-          ["古筝滑音", "按住琴键，上下滑动可升高或降低音高，最多 3 个半音。刻度显示滑动距离；松手后从当前音高自然衰减。"],
+          ["古筝滑音", "在设置中开启滑音后，按住琴键上下滑动可改变音高，最多 3 个半音。刻度位于琴键左侧；松手后从当前音高自然衰减。"],
           ["古筝摇指", "按住左上方摇指按钮，同时长按琴键；双击摇指按钮可保持开启，再点一下取消保持。也可以用两根手指按住同一个琴键触发摇指。松开琴键即停止摇指。"],
         ],
       },
@@ -1667,12 +1676,14 @@
         delay: "Tremolo hold time", delayDetail: "How long to hold a key with Guzheng tremolo enabled. Level 2 doubles the wait, not the tremolo speed.",
         standard: "Level 1", long: "Level 2",
         skip: "Skip 4 and 7 in glissando", skipDetail: "Applies to every instrument. On: evenly spaced 1, 2, 3, 5, 6 in the selected key. Off: play each key crossed. Direct taps always play the tapped note.",
+        info: "About: ", fixedDetail: "Keep standard piano pitches instead of transposing the keys. Highlight the selected scale and each do. Accompaniment still follows the selected key.",
+        bend: "Pitch bend", bendDetail: "With Guzheng, hold a key and slide up or down by up to 3 semitones. Turning this off disables bending and its guide, without changing glissando or tremolo.",
         saveError: "Applied for this session, but could not save locally. Check browser storage permissions.",
         gestures: [
           ["Play", "Tap keys to play. You can play several notes with multiple fingers."],
           ["One-finger glissando", "Turn off the left-hand arrow switch, then swipe across the keys. Choose whether to skip 4 and 7 in Settings."],
           ["Move the keyboard", "Drag two fingers together on the same keyboard row. Turn on the arrow switch to pan with one finger instead of playing glissando."],
-          ["Guzheng pitch bend", "Hold a key and slide up or down to bend the pitch by up to 3 semitones. The guide shows the distance. On release, the sound fades at its current pitch."],
+          ["Guzheng pitch bend", "Enable pitch bend in Settings, then hold a key and slide up or down by up to 3 semitones. The guide appears to the left of the key. On release, the sound fades at its current pitch."],
           ["Guzheng tremolo", "Hold the tremolo button at the top left while holding a key. Double-tap the button to lock it on; tap again to unlock. Two fingers on the same key also trigger tremolo. Release the key to stop."],
         ],
       },
@@ -1681,12 +1692,14 @@
         delay: "トレモロの長押し時間", delayDetail: "古筝のトレモロがオンのとき、鍵盤を押してから始まるまでの時間です。第2段階は待ち時間が2倍になり、演奏速度は変わりません。",
         standard: "第1段階", long: "第2段階",
         skip: "グリッサンドで4・7を省略", skipDetail: "すべての音色に適用。オンでは選択した調の1・2・3・5・6を等間隔で演奏し、オフでは指が通った鍵盤を鳴らします。直接タップした音は省略されません。",
+        info: "説明：", fixedDetail: "鍵盤の音高を標準のピアノと同じに保ち、移調しません。選択した調の音階と各ドを強調表示します。伴奏は選択した調に従います。",
+        bend: "ピッチベンド", bendDetail: "古筝で鍵盤を押したまま上下に動かすと、最大3半音まで音程が変わります。オフにすると音程変化と目盛りが無効になります。グリッサンドやトレモロには影響しません。",
         saveError: "設定は反映されましたが、端末に保存できません。ブラウザのストレージ設定を確認してください。",
         gestures: [
           ["演奏", "鍵盤をタップして演奏します。複数の指で同時に音を鳴らせます。"],
           ["1本指のグリッサンド", "左上の左右矢印スイッチをオフにして、鍵盤を横にスワイプします。4・7の省略は設定で変更できます。"],
           ["鍵盤の移動", "同じ段の鍵盤上で2本の指を一緒に左右へドラッグします。矢印スイッチをオンにすると、1本指でも移動でき、その間グリッサンドは無効になります。"],
-          ["古筝のピッチベンド", "鍵盤を押したまま上下に動かすと、最大3半音まで音程が変わります。目盛りで距離を確認でき、離すとその音程のまま減衰します。"],
+          ["古筝のピッチベンド", "設定でピッチベンドをオンにして、鍵盤を押したまま上下に動かすと、最大3半音まで音程が変わります。目盛りは鍵盤の左側に表示され、離すとその音程のまま減衰します。"],
           ["古筝のトレモロ", "左上のトレモロボタンを押しながら鍵盤を長押しします。ボタンをダブルタップでオンに固定、もう一度タップで解除。同じ鍵盤を2本の指で押しても使えます。鍵盤から離すと止まります。"],
         ],
       },
@@ -1695,12 +1708,14 @@
         delay: "트레몰로 길게 누르기 시간", delayDetail: "고쟁 트레몰로를 켠 상태에서 건반을 누른 뒤 시작할 때까지의 시간입니다. 2단계는 대기 시간만 두 배이며 연주 속도는 같습니다.",
         standard: "1단계", long: "2단계",
         skip: "글리산도에서 4·7 생략", skipDetail: "모든 악기에 적용됩니다. 켜면 선택한 조의 1·2·3·5·6을 일정한 간격으로 연주합니다. 끄면 지나가는 건반을 연주합니다. 직접 누르는 음은 생략하지 않습니다.",
+        info: "설명: ", fixedDetail: "건반을 조옮김하지 않고 표준 피아노 음높이로 유지합니다. 선택한 조의 음계와 각 도를 강조합니다. 반주는 선택한 조를 따릅니다.",
+        bend: "피치 벤드", bendDetail: "고쟁 건반을 누른 채 위아래로 움직이면 최대 3반음까지 음높이를 바꿉니다. 끄면 음높이 변화와 눈금이 비활성화됩니다. 글리산도와 트레몰로는 그대로 사용할 수 있습니다.",
         saveError: "설정은 적용되었지만 저장하지 못했습니다. 브라우저 저장소 권한을 확인하세요.",
         gestures: [
           ["연주", "건반을 눌러 연주합니다. 여러 손가락으로 동시에 연주할 수 있습니다."],
           ["한 손가락 글리산도", "왼쪽 위 화살표 스위치를 끄고 건반을 좌우로 쓸어 연주합니다. 4·7 생략 여부는 설정에서 바꿀 수 있습니다."],
           ["건반 이동", "같은 건반 줄에서 두 손가락을 함께 좌우로 끕니다. 화살표 스위치를 켜면 한 손가락으로도 이동하며 글리산도는 꺼집니다."],
-          ["고쟁 피치 벤드", "건반을 누른 채 위아래로 움직이면 최대 3반음까지 음높이를 바꿀 수 있습니다. 눈금으로 거리를 확인하고, 손을 떼면 현재 음높이에서 소리가 줄어듭니다."],
+          ["고쟁 피치 벤드", "설정에서 피치 벤드를 켜고 건반을 누른 채 위아래로 움직이면 최대 3반음까지 음높이를 바꿀 수 있습니다. 눈금은 건반 왼쪽에 표시되며 손을 떼면 현재 음높이에서 소리가 줄어듭니다."],
           ["고쟁 트레몰로", "왼쪽 위 트레몰로 버튼을 누르면서 건반을 길게 누르세요. 버튼을 두 번 누르면 켜짐을 유지하고, 다시 누르면 해제합니다. 같은 건반을 두 손가락으로 눌러도 됩니다. 건반에서 손을 떼면 멈춥니다."],
         ],
       },
@@ -1709,12 +1724,14 @@
         delay: "Espera del trémolo", delayDetail: "Tiempo de pulsación con el trémolo de guzheng activado. El nivel 2 duplica la espera, sin cambiar la velocidad del trémolo.",
         standard: "Nivel 1", long: "Nivel 2",
         skip: "Omitir 4 y 7 en glissando", skipDetail: "Para todos los instrumentos. Activado: 1, 2, 3, 5, 6 a intervalos uniformes en la tonalidad elegida. Desactivado: suenan las teclas recorridas. Los toques directos no cambian.",
+        info: "Acerca de: ", fixedDetail: "Mantiene las alturas de un piano estándar sin transponer las teclas. Resalta la escala seleccionada y cada do. El acompañamiento sigue la tonalidad elegida.",
+        bend: "Bend de tono", bendDetail: "Con guzheng, mantén una tecla y desliza arriba o abajo hasta 3 semitonos. Al desactivarlo no cambia el tono ni aparece la escala. El glissando y el trémolo siguen disponibles.",
         saveError: "Ajustes aplicados, pero no se pudieron guardar. Revisa los permisos de almacenamiento del navegador.",
         gestures: [
           ["Tocar", "Pulsa las teclas para tocar. Puedes tocar varias notas con varios dedos."],
           ["Glissando con un dedo", "Desactiva el interruptor de flechas de arriba a la izquierda y desliza sobre las teclas. En Ajustes puedes elegir si se omiten 4 y 7."],
           ["Mover el teclado", "Arrastra dos dedos juntos sobre la misma fila. Activa el interruptor de flechas para mover el teclado con un dedo en lugar de tocar glissando."],
-          ["Bend de guzheng", "Mantén una tecla y desliza hacia arriba o abajo para variar hasta 3 semitonos. La escala indica la distancia. Al soltar, el sonido decae desde la altura actual."],
+          ["Bend de guzheng", "Activa el bend de tono en Ajustes y desliza arriba o abajo sobre una tecla hasta 3 semitonos. La escala aparece a la izquierda de la tecla. Al soltar, el sonido decae desde la altura actual."],
           ["Trémolo de guzheng", "Mantén pulsado el botón de trémolo de arriba a la izquierda mientras mantienes una tecla. Toca dos veces el botón para fijarlo y una vez más para desactivarlo. También puedes usar dos dedos en una misma tecla. Suelta la tecla para detenerlo."],
         ],
       },
@@ -1731,9 +1748,18 @@
       "tremolo-delay-label": labels.delay, "tremolo-delay-detail": labels.delayDetail,
       "tremolo-delay-standard-label": labels.standard, "tremolo-delay-long-label": labels.long,
       "skip-four-seven-label": labels.skip, "skip-four-seven-detail": labels.skipDetail,
+      "pitch-bend-label": labels.bend, "pitch-bend-detail": labels.bendDetail,
+      "fixed-pitch-detail": labels.fixedDetail,
       "gesture-save-status": gestureSettingsSaveFailed ? labels.saveError : "",
     };
     Object.entries(text).forEach(([id, value]) => { document.getElementById(id).textContent = value; });
+    fixedPitchLabel.textContent = UI_TEXT[selectedLanguage]?.fixedPitch || UI_TEXT.en.fixedPitch;
+    fixedPitchToggle.checked = fixedPitch;
+    gestureSettingsDialog.querySelectorAll(".gesture-info").forEach((button) => {
+      const title = labels.info + document.getElementById(button.dataset.label).textContent;
+      button.title = title;
+      button.setAttribute("aria-label", title);
+    });
     [gestureHelpDialog, gestureSettingsDialog].forEach((dialog) => {
       const close = dialog.querySelector(".gesture-close");
       close.title = labels.close;
@@ -1751,6 +1777,7 @@
     document.getElementById("tremolo-delay-standard").checked = gestureSettings.tremoloDelay === 1;
     document.getElementById("tremolo-delay-long").checked = gestureSettings.tremoloDelay === 2;
     skipFourSevenToggle.checked = gestureSettings.skipFourSeven;
+    pitchBendToggle.checked = gestureSettings.pitchBendEnabled;
   }
 
   function setGestureSettings(next) {
@@ -1758,6 +1785,7 @@
     gestureSettings = {
       tremoloDelay: next.tremoloDelay === 2 ? 2 : 1,
       skipFourSeven: typeof next.skipFourSeven === "boolean" ? next.skipFourSeven : true,
+      pitchBendEnabled: typeof next.pitchBendEnabled === "boolean" ? next.pitchBendEnabled : true,
     };
     try {
       localStorage.setItem(GESTURE_SETTINGS_KEY, JSON.stringify(gestureSettings));
@@ -1770,8 +1798,17 @@
     closeToolsMenu();
     [...pointerState.keys()].forEach((pointerId) => onPointerUp({ pointerId }));
     renderGestureUi();
+    showGestureDetail();
     if (!dialog.open) dialog.showModal();
     dialog.querySelector(".gesture-dialog-body").scrollTop = 0;
+  }
+
+  function showGestureDetail(openButton = null) {
+    gestureSettingsDialog.querySelectorAll(".gesture-info").forEach((button) => {
+      const expanded = button === openButton;
+      button.setAttribute("aria-expanded", String(expanded));
+      document.getElementById(button.getAttribute("aria-controls")).hidden = !expanded;
+    });
   }
 
   function libraryText() {
@@ -4521,7 +4558,8 @@
     const bottom = top + (viewport?.height || window.innerHeight);
     const span = Math.min(state.bendSpan, Math.max(30, (bottom - top - 56) / 2));
     const height = 2 * span + 44;
-    const x = state.x + width + 38 <= right ? state.x + 30 : state.x - width - 30;
+    const keyLeft = state.scroll.querySelector('[data-midi="' + midi + '"]')?.getBoundingClientRect().left ?? state.bendOriginX;
+    const x = keyLeft - width - 8;
     element.style.left = Math.max(left + 6, Math.min(right - width - 6, x)) + "px";
     element.style.top = Math.max(top + 6, Math.min(bottom - height - 6, originY - height / 2)) + "px";
     element.style.height = height + "px";
@@ -4542,7 +4580,7 @@
   }
 
   function updateGuzhengPitchBend(pointerId, state, fromX, fromY) {
-    if (currentInstrument().id !== "guzheng" || !pointerMidi.has(pointerId)) return false;
+    if (!gestureSettings.pitchBendEnabled || currentInstrument().id !== "guzheng" || !pointerMidi.has(pointerId)) return false;
     const dx = state.x - state.bendOriginX;
     const dy = state.bendOriginY - state.y;
     if (!state.pitchBending) {
@@ -5099,6 +5137,10 @@
     });
   });
   skipFourSevenToggle.addEventListener("change", () => setGestureSettings({ ...gestureSettings, skipFourSeven: skipFourSevenToggle.checked }));
+  pitchBendToggle.addEventListener("change", () => setGestureSettings({ ...gestureSettings, pitchBendEnabled: pitchBendToggle.checked }));
+  gestureSettingsDialog.querySelectorAll(".gesture-info").forEach((button) => {
+    button.addEventListener("click", () => showGestureDetail(button.getAttribute("aria-expanded") === "true" ? null : button));
+  });
   toneButton.addEventListener("click", (event) => {
     event.stopPropagation();
     toneControl.classList.toggle("open");
